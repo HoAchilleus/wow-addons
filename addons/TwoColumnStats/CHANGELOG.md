@@ -6,6 +6,8 @@ All notable changes to Two Column Stats. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
 ### Fixed
 
 - Opening the character window for the first time in combat no longer leaves most
