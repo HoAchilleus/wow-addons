@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Profiteer
+## Notes: Finds the most profitable crafts across every profession, and keeps your price and trade history.
+## Author: Jake Baum
+## Version: 0.1.0
+## X-License: MIT
+## SavedVariables: ProfiteerDB
+## OptionalDeps: Auctionator
+## X-Category: Professions
+
+Data\Recipes.lua
+Data\Items.lua
+Recipes.lua
+Calculator.lua

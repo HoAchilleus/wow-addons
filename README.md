@@ -6,6 +6,7 @@ tooling: linting, tests, CI and releases.
 | Addon                                         | What it does                                  |
 | --------------------------------------------- | --------------------------------------------- |
 | [TwoColumnStats](addons/TwoColumnStats)       | Character sheet stats in two columns (Forever) |
+| [Profiteer](addons/Profiteer)                 | Most profitable crafts, price and trade history (in development) |
 
 ## Layout
 
