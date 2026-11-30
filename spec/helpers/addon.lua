@@ -10,7 +10,7 @@ local function tocFiles(dir, name)
 	local toc = assert(io.open(path, "r"), "can't open " .. path)
 	local files = {}
 	for line in toc:lines() do
-		line = line:gsub("\r$", ""):match("^%s*(.-)%s*$")
+		line = line:gsub("\r$", ""):match("^%s*(.-)%s*$"):gsub("\\", "/")   -- .toc paths use backslashes
 		if line ~= "" and not line:match("^#") and line:match("%.lua$") then
 			files[#files + 1] = line
 		end
