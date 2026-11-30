@@ -54,6 +54,7 @@ function Region:GetHeight() return self._rect and (self._rect.t - self._rect.b) 
 function Region:GetSize() return self:GetWidth(), self:GetHeight() end
 function Region:SetPoint(...) self._points[#self._points + 1] = { ... } end
 function Region:ClearAllPoints() self._points = {} end
+function Region:SetAllPoints() self._points = { { "ALL" } } end
 function Region:GetNumPoints() return #self._points end
 function Region:GetPoint(i) return unpack(self._points[i or 1] or {}) end
 
@@ -63,6 +64,10 @@ function Region:GetLeft() return self._rect and self._rect.l end
 function Region:GetRight() return self._rect and self._rect.r end
 function Region:GetTop() return self._rect and self._rect.t end
 function Region:GetBottom() return self._rect and self._rect.b end
+function Region:GetCenter()
+	if not self._rect then return nil end
+	return (self._rect.l + self._rect.r) / 2, (self._rect.t + self._rect.b) / 2
+end
 
 ---------------------------------------------------------------------------
 -- Font strings and textures
@@ -72,6 +77,11 @@ local FontString = setmetatable({}, { __index = Region })
 FontString.__index = FontString
 function FontString:SetText(text) self._text = text end
 function FontString:GetText() return self._text end
+function FontString:SetJustifyH(justify) self._justifyH = justify end
+function FontString:SetJustifyV(justify) self._justifyV = justify end
+function FontString:SetWordWrap(wrap) self._wordWrap = wrap end
+function FontString:SetFontObject(font) self._font = font end
+function FontString:SetTextColor(r, g, b, a) self._textColor = { r, g, b, a } end
 
 local Texture = setmetatable({}, { __index = Region })
 Texture.__index = Texture
@@ -93,6 +103,7 @@ function Texture:GetVertexColor()
 	return c[1], c[2], c[3], c[4]
 end
 function Texture:GetDrawLayer() return self._layer or "ARTWORK", self._sublevel or 0 end
+function Texture:SetColorTexture(r, g, b, a) self._color = { r, g, b, a or 1 }; self._texture = "color" end
 
 ---------------------------------------------------------------------------
 -- Frames
@@ -112,6 +123,39 @@ end
 templates.CharacterStatFrameCategoryTemplate = function(f)
 	f.Title = f:CreateFontString()
 	f.Background = f:CreateTexture(nil, "BACKGROUND")
+end
+
+-- The game's dropdown (DropdownButton + WowStyle1DropdownTemplate): it keeps
+-- the menu generator, shows the selected radio's text, and lets tests read
+-- the menu with _MenuItems() and choose an entry with item.choose().
+templates.WowStyle1DropdownTemplate = function(f)
+	function f:SetupMenu(generator)
+		self._menu = generator
+		self:GenerateMenu()
+	end
+	function f:_MenuItems()
+		local items = {}
+		local root = {}
+		function root.CreateDivider() items[#items + 1] = { divider = true } end
+		function root.CreateRadio(_, text, isSelected, setSelected, data)
+			items[#items + 1] = {
+				text = text, selected = isSelected(data),
+				choose = function() setSelected(data) end,
+			}
+		end
+		self._menu(self, root)
+		return items
+	end
+	function f:GenerateMenu()
+		for _, item in ipairs(self:_MenuItems()) do
+			if item.selected then self._text = item.text end
+		end
+	end
+end
+
+-- Standard templates whose parts the addons don't reach into.
+for _, t in ipairs({ "BackdropTemplate", "UIPanelButtonTemplate", "UIPanelCloseButton", "InputBoxTemplate" }) do
+	templates[t] = function() end
 end
 
 local function newFrame(name, parent, template)
@@ -169,6 +213,32 @@ end
 function Frame:SetShown(shown)
 	if shown then self:Show() else self:Hide() end
 end
+
+-- Window behaviour, remembered but not acted on.
+function Frame:SetFrameStrata(strata) self._strata = strata end
+function Frame:SetToplevel(top) self._toplevel = top end
+function Frame:SetMovable(movable) self._movable = movable end
+function Frame:SetClampedToScreen(clamped) self._clamped = clamped end
+function Frame:RegisterForDrag(...) self._drag = { ... } end
+function Frame.StartMoving() end
+function Frame.StopMovingOrSizing() end
+function Frame:SetBackdrop(backdrop) self._backdrop = backdrop end
+function Frame.SetBackdropColor() end
+function Frame:RegisterForClicks(...) self._clicks = { ... } end
+function Frame:EnableMouseWheel(enabled) self._wheel = enabled end
+-- Buttons and edit boxes have text.
+function Frame:SetText(text) self._text = text end
+function Frame:GetText() return self._text end
+function Frame:SetAutoFocus(auto) self._autoFocus = auto end
+function Frame.ClearFocus() end
+-- Test helpers: a click (with "RightButton" or the default left), typing
+-- into an edit box, and a mouse wheel turn.
+function Frame:_Click(mouse) self:_RunScript("OnClick", mouse or "LeftButton") end
+function Frame:_Type(text)
+	self._text = text
+	self:_RunScript("OnTextChanged", true)
+end
+function Frame:_Wheel(delta) self:_RunScript("OnMouseWheel", delta) end
 
 function Frame:RegisterEvent(event) self._events[event] = true end
 function Frame:RegisterUnitEvent(event) self._events[event] = true end
@@ -245,6 +315,8 @@ function wow.reset(extra)
 		wow.printed[#wow.printed + 1] = table.concat(parts, " ")
 	end)
 	define("SlashCmdList", {})
+	define("UISpecialFrames", {})
+	define("tinsert", table.insert)
 	define("BreakUpLargeNumbers", function(n) return tostring(n) end)
 	define("Enum", { Damageclass = { Arcane = 6, Fire = 2, Frost = 4, Nature = 3, Shadow = 5 } })
 	define("DAMAGE_SCHOOL3", "Fire")
