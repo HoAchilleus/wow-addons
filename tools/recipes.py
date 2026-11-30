@@ -35,7 +35,7 @@ OUT_DIR = REPO / "addons" / "Profiteer" / "Data"
 CSV_ROOT = REPO / "tools" / "data" / "wago"
 
 PRODUCT = "wowf"   # WoW: Forever
-TABLES = ["SkillLine", "SkillLineAbility", "SpellEffect", "SpellReagents", "ItemSparse"]
+TABLES = ["SkillLine", "SkillLineAbility", "SpellEffect", "SpellReagents", "ItemSparse", "ItemEffect", "ItemXItemEffect"]
 CSV_URL = "https://wago.tools/db2/{table}/csv?build={build}"
 LATEST_URL = "https://wago.tools/api/builds/{product}/latest"
 USER_AGENT = "wow-addons recipe updater (tools/recipes.py)"
@@ -54,6 +54,7 @@ PROFESSIONS = {
 }
 
 EFFECT_CREATE_ITEM = 24
+ITEM_EFFECT_ON_LEARN = 6   # an item effect that teaches its spell when used
 MAX_REAGENTS = 8
 
 # Reagents that vendors sell. Vendor stock lists are server-side and not in the
@@ -88,6 +89,7 @@ class Recipe:
     yellow: int   # skill where it turns yellow (fewer skill-ups)
     grey: int     # skill where it gives no more skill-ups
     reagents: list[tuple[int, int]] = field(default_factory=list)
+    taught_by: int | None = None   # the recipe item (pattern, plans...) that teaches it
 
 
 @dataclass
@@ -160,7 +162,18 @@ def build(tables: dict[str, list[dict[str, str]]]) -> tuple[list[Recipe], dict[i
             reagents=parts,
         )
 
+    # Recipe items: patterns, plans, formulas... that teach a recipe when used.
+    effects = {num(e["ID"]): e for e in tables["ItemEffect"]}
+    for link in tables["ItemXItemEffect"]:
+        effect = effects.get(num(link["ItemEffectID"]))
+        if not effect or num(effect["TriggerType"]) != ITEM_EFFECT_ON_LEARN:
+            continue
+        recipe, item = recipes.get(num(effect["SpellID"])), num(link["ItemID"])
+        if recipe and item in items_by_id and (recipe.taught_by is None or item < recipe.taught_by):
+            recipe.taught_by = item
+
     used = {r.item for r in recipes.values()} | {p for r in recipes.values() for p, _ in r.reagents}
+    used |= {r.taught_by for r in recipes.values() if r.taught_by}
     items = {}
     for item_id in sorted(used):
         row = items_by_id[item_id]
@@ -198,6 +211,9 @@ def render_recipes(recipes: list[Recipe], build_id: str) -> str:
     for r in recipes:
         fields = [r.profession, r.item, r.count, r.yellow, r.grey] + [n for pair in r.reagents for n in pair]
         lines.append(f"\t[{r.spell}] = {{ {', '.join(map(str, fields))} }},")
+    lines += ["}\n", "-- [recipe item] = the spell it teaches", "ns.Data.RecipeItems = {"]
+    for r in sorted((r for r in recipes if r.taught_by), key=lambda r: r.taught_by):
+        lines.append(f"\t[{r.taught_by}] = {r.spell},")
     lines.append("}\n")
     return "\n".join(lines)
 

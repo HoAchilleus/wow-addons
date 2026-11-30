@@ -53,6 +53,17 @@ def csv_dir(tmp_path):
         [10940, "Strange Dust", 1, 0, 20, 80, 1],
         [17034, "Maple Seed", 1, 0, 3, 15, 1],
         [8925, "Crystal Vial", 1, 0, 125, 2500, 5],  # not used by these recipes
+        [6000, "Recipe: Minor Wizard Oil", 2, 0, 250, 1000, 1],
+        [6001, "Elixir That Casts Wizard Oil", 1, 0, 1, 4, 1],
+    ])
+    effect = ["ID", "LegacySlotIndex", "TriggerType", "SpellID"]
+    write_csv(tmp_path / "ItemEffect.csv", effect, [
+        [70, 1, 6, 25124],   # learn Minor Wizard Oil
+        [71, 0, 0, 25124],   # an on-use effect casting the same spell: not a recipe item
+    ])
+    write_csv(tmp_path / "ItemXItemEffect.csv", ["ID", "ItemEffectID", "ItemID"], [
+        [1, 70, 6000],
+        [2, 71, 6001],
     ])
     return tmp_path
 
@@ -72,7 +83,14 @@ def test_build_treats_zero_yield_as_one(csv_dir):
 
 def test_items_cover_outputs_and_reagents_only(csv_dir):
     _, items = recipes.build(recipes.load_tables(csv_dir))
-    assert sorted(items) == [2447, 2449, 3371, 3382, 10940, 17034, 20744]
+    assert sorted(items) == [2447, 2449, 3371, 3382, 6000, 10940, 17034, 20744]
+
+
+def test_recipe_items_teach_their_recipe(csv_dir, tmp_path):
+    built, items = recipes.build(recipes.load_tables(csv_dir))
+    assert [r.taught_by for r in built] == [None, 6000]   # the elixir is from a trainer
+    recipes.write(built, items, "1.60.1.1", tmp_path)
+    assert "\t[6000] = 25124," in (tmp_path / "Recipes.lua").read_text(encoding="utf-8")
 
 
 def test_vendor_price_is_per_item(csv_dir):
