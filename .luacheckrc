@@ -40,6 +40,9 @@ files["addons/Profiteer/**/*.lua"] = {
 	globals = { "ProfiteerDB", "SLASH_PROFITEER1", "SLASH_PROFITEER2", "Profiteer_OnAddonCompartmentClick" },
 	read_globals = {
 		"tinsert", "UISpecialFrames", "GameTooltip", "Minimap", "GetCursorPosition",
+		"GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "BuyMerchantItem", "MerchantFrame",
+		"C_Container", "C_Item", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT",
+		"LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "date", "BuyTrainerService", "GetMoney",
 		"time", "GetRealmName", "UnitName", "UnitFactionGroup", "UnitGUID",
 		"GetMerchantNumItems", "GetMerchantItemID", "GetMerchantItemInfo", "C_MerchantFrame",
 		"C_TradeSkillUI",

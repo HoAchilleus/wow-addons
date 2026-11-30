@@ -1,0 +1,221 @@
+-- Feeding the ledger from the game: mail, merchants, crafting and loot.
+local wow = require("wow")
+local loadAddon = require("addon")
+
+local NOW = 1890000000
+local ELIXIR = 3170                         -- Minor Troll's Blood Elixir (item 3382)
+local PEACEBLOOM, EARTHROOT, VIAL, OUTPUT = 2447, 2449, 3371, 3382
+
+local function link(item, name)
+	return "|cffffffff|Hitem:" .. item .. "::::::::60:::::|h[" .. (name or "x") .. "]|h|r"
+end
+
+describe("Profiteer trades", function()
+	local ns, mail, merchant, bag, collected, merchantOpen
+
+	before_each(function()
+		mail, merchant, bag, collected, merchantOpen = {}, {}, {}, {}, false
+		wow.reset({
+			time = function(t) return t and os.time(t) or NOW end,
+			GetRealmName = function() return "" end,
+			UnitName = function() return "Crafter" end,
+			UnitGUID = function() return "Player-5106-0A1B2C3D" end,
+			UnitFactionGroup = function() return "Horde" end,
+			-- Mail: each mail is { subject, money, item, count, name, invoice = { ... } }.
+			GetInboxHeaderInfo = function(i)
+				local m = mail[i]
+				return nil, nil, "Auction House", m.subject, m.money or 0, 0, 3, m.item ~= nil
+			end,
+			GetInboxInvoiceInfo = function(i)
+				local inv = mail[i].invoice
+				if not inv then return nil end
+				return inv.type, inv.name, "Someone", inv.bid, inv.bid, inv.deposit or 0, inv.cut or 0, 0, 0, 0, inv.count
+			end,
+			GetInboxItem = function(i) return mail[i].name, mail[i].item, nil, mail[i].count end,
+			TakeInboxMoney = function(i) collected[#collected + 1] = "money " .. i end,
+			TakeInboxItem = function(i) collected[#collected + 1] = "item " .. i end,
+			AutoLootMailItem = function(i) collected[#collected + 1] = "all " .. i end,
+			AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s",
+			AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s",
+			-- Merchants
+			GetMerchantNumItems = function() return #merchant end,
+			GetMerchantItemID = function(i) return merchant[i] and merchant[i].item end,
+			C_MerchantFrame = { GetItemInfo = function(i) return merchant[i] and merchant[i].info end },
+			BuyMerchantItem = function() end,
+			MerchantFrame = { IsShown = function() return merchantOpen end },
+			C_Container = {
+				UseContainerItem = function() end,
+				GetContainerItemInfo = function(b, s) return bag[b .. ":" .. s] end,
+			},
+			-- Loot
+			LOOT_ITEM_SELF = "You receive loot: %s.",
+			LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d.",
+		})
+		wow.track("ProfiteerDB", "SLASH_PROFITEER1", "SLASH_PROFITEER2", "Auctionator", "ProfiteerBrowser",
+			"Profiteer_OnAddonCompartmentClick", "ProfiteerMinimapButton")
+		_G.Auctionator = {
+			API = { v1 = { GetAuctionPriceByItemID = function(_, item)
+				return ({ [PEACEBLOOM] = 10, [EARTHROOT] = 20, [OUTPUT] = 200 })[item]
+			end } },
+			Database = { GetPriceHistory = function() return {} end },
+			State = { CurrentRealm = "PvE Horde" },
+		}
+		ns = loadAddon("Profiteer")
+		wow.fire("ADDON_LOADED", "Profiteer")
+	end)
+
+	local function events() return ProfiteerDB.ledger.events end
+	local function last() return events()[#events()] end
+
+	it("builds patterns from the game's format strings", function()
+		assert.are.equal("^You receive loot: (.+)x(%d+)%.$", ns.Trades.Pattern("You receive loot: %sx%d."))
+	end)
+
+	describe("mail", function()
+		it("records an AH purchase as its item is collected, and still collects it", function()
+			mail[1] = { item = EARTHROOT, count = 5, name = "Earthroot",
+				invoice = { type = "buyer", name = "Earthroot", bid = 90 } }
+			_G.TakeInboxItem(1, 1)
+			assert.are.same({ "item 1" }, collected)
+			assert.are.same({ "buy_ah", EARTHROOT, 5, -90 }, { last().kind, last().item, last().n, last().money })
+			assert.are.equal(5, ns.Ledger.Held(EARTHROOT))
+		end)
+
+		it("records an AH sale after the cut as its gold is collected", function()
+			ns.Ledger.Buy({ t = 1 }, "buy_ah", OUTPUT, 2, 300)
+			mail[1] = { money = 380, invoice = { type = "seller", name = "Minor Troll's Blood Elixir", bid = 400, cut = 20,
+				count = 2 } }
+			_G.TakeInboxMoney(1)
+			local sale = last()
+			assert.are.same({ "sell_ah", OUTPUT, 2, 380, 300 }, { sale.kind, sale.item, sale.n, sale.money, sale.cash })
+		end)
+
+		it("matches sold items by names it has learned", function()
+			mail[1] = { item = 999001, count = 1, name = "Shiny Flip",
+				invoice = { type = "buyer", name = "Shiny Flip", bid = 100 } }
+			_G.AutoLootMailItem(1)
+			mail[2] = { money = 150, invoice = { type = "seller", name = "Shiny Flip", bid = 150, count = 1 } }
+			_G.AutoLootMailItem(2)
+			assert.are.same({ "sell_ah", 999001, 50 }, { last().kind, last().item, last().money - last().cash })
+		end)
+
+		it("doesn't record a sale twice when its gold is already collected", function()
+			mail[1] = { money = 0, invoice = { type = "seller", name = "Earthroot", bid = 100, count = 1 } }
+			_G.TakeInboxMoney(1)
+			assert.is_nil(ProfiteerDB.ledger)
+		end)
+
+		it("records auctions that came back", function()
+			mail[1] = { subject = "Auction expired: Earthroot", item = EARTHROOT, count = 3, name = "Earthroot" }
+			mail[2] = { subject = "Auction cancelled: Earthroot", item = EARTHROOT, count = 1, name = "Earthroot" }
+			_G.TakeInboxItem(1, 1)
+			_G.TakeInboxItem(2, 1)
+			assert.are.same({ "expired", "cancelled" }, { events()[1].kind, events()[2].kind })
+			assert.are.equal(0, ns.Ledger.Held(EARTHROOT))   -- they were yours all along
+		end)
+	end)
+
+	describe("vendors", function()
+		it("records what you buy, per item", function()
+			merchant[1] = { item = VIAL, info = { price = 20, stackCount = 5 } }
+			BuyMerchantItem(1, 10)
+			assert.are.same({ "buy_vendor", VIAL, 10, -40 }, { last().kind, last().item, last().n, last().money })
+		end)
+
+		it("skips things bought with currency", function()
+			merchant[1] = { item = VIAL, info = { price = 20, stackCount = 1, hasExtendedCost = true } }
+			BuyMerchantItem(1, 1)
+			assert.is_nil(ProfiteerDB.ledger)
+		end)
+
+		it("records selling a bag item while a merchant is open", function()
+			bag["0:1"] = { itemID = OUTPUT, stackCount = 3 }
+			C_Container.UseContainerItem(0, 1)
+			assert.is_nil(ProfiteerDB.ledger)   -- no merchant: just using it
+			merchantOpen = true
+			C_Container.UseContainerItem(0, 1)
+			assert.are.same({ "sell_vendor", OUTPUT, 3, 30 }, { last().kind, last().item, last().n, last().money })
+		end)
+	end)
+
+	describe("crafting and farming", function()
+		it("records your own crafts, using up the reagents", function()
+			ns.Ledger.Buy({ t = 1 }, "buy_ah", EARTHROOT, 2, 30)
+			wow.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", ELIXIR)
+			wow.fire("UNIT_SPELLCAST_SUCCEEDED", "party1", "guid", ELIXIR)
+			wow.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 1)   -- not a recipe
+			assert.are.equal(1, #events() - 1)
+			local craft = last()
+			-- Peacebloom and the vial weren't held: costed at the AH (10c), and
+			-- the vial, which has no AH price, at what a vendor pays (1c).
+			assert.are.same({ "craft", OUTPUT, 1, true }, { craft.kind, craft.item, craft.n, craft.est })
+			assert.are.equal(30 + 10 + 1, craft.cash)
+			assert.are.equal(1, ns.Ledger.Held(OUTPUT))
+		end)
+
+		it("records everything you loot as farmed", function()
+			wow.fire("CHAT_MSG_LOOT", "You receive loot: " .. link(PEACEBLOOM, "Peacebloom") .. "x4.")
+			wow.fire("CHAT_MSG_LOOT", "You receive loot: " .. link(EARTHROOT, "Earthroot") .. ".")
+			wow.fire("CHAT_MSG_LOOT", "You receive loot: " .. link(12345, "Some Sword") .. ".")
+			wow.fire("CHAT_MSG_LOOT", "Someone receives loot: " .. link(PEACEBLOOM) .. ".")
+			assert.are.equal(3, #events())
+			assert.are.same({ "farm", PEACEBLOOM, 4, 40 }, { events()[1].kind, events()[1].item, events()[1].n,
+				events()[1].value })
+			assert.are.equal(1, ns.Ledger.Held(EARTHROOT))
+			-- Loot the recipe data doesn't know, with its name learned from the link.
+			assert.are.equal(12345, last().item)
+			assert.are.equal(12345, ns.Trades.ItemByName("Some Sword"))
+		end)
+	end)
+
+	describe("learning recipes", function()
+		local trainer
+
+		before_each(function()
+			trainer = {}
+			_G.GetTrainerServiceItemLink = function(i) return link(trainer[i].item) end
+			_G.GetTrainerServiceCost = function(i) return trainer[i].cost end
+			_G.BuyTrainerService = function() end
+			wow.track("GetTrainerServiceItemLink", "GetTrainerServiceCost", "BuyTrainerService")
+			ns.Trades.Init()
+		end)
+
+		it("records a recipe bought from a trainer", function()
+			trainer[1] = { item = OUTPUT, cost = 100 }
+			_G.BuyTrainerService(1)
+			assert.are.same({ "learn", ELIXIR, -100 }, { last().kind, last().spell, last().money })
+		end)
+
+		it("records a recipe learned from a recipe item the ledger holds", function()
+			local WIZARD_OIL, FORMULA = 25124, 20758
+			wow.fire("NEW_RECIPE_LEARNED", WIZARD_OIL)
+			-- The formula's cost isn't known: nothing recorded.
+			assert.is_true(ProfiteerDB.ledger == nil or #ProfiteerDB.ledger.events == 0)
+			ns.Ledger.Buy({ t = 1 }, "buy_ah", FORMULA, 1, 500)
+			wow.fire("NEW_RECIPE_LEARNED", WIZARD_OIL)
+			assert.are.same({ "learn", WIZARD_OIL, 500, FORMULA }, { last().kind, last().spell, last().cash,
+				last().recipeItem })
+			assert.are.equal(0, ns.Ledger.Held(FORMULA))
+		end)
+	end)
+
+	it("keeps each character's gold and the total by day", function()
+		_G.GetMoney = function() return 12345 end
+		wow.track("GetMoney")
+		ProfiteerDB.characters["Alt-5106"] = { known = {}, money = 1000 }
+		wow.fire("PLAYER_MONEY")
+		assert.are.equal(12345, ProfiteerDB.characters["Crafter-5106"].money)
+		assert.are.equal(13345, ProfiteerDB.gold[ns.Store.Today()])
+	end)
+
+	it("sums up recent trading with /pf ledger", function()
+		wow.fire("CHAT_MSG_LOOT", "You receive loot: " .. link(PEACEBLOOM) .. "x2.")
+		mail[1] = { money = 50, invoice = { type = "seller", name = "Peacebloom", bid = 50, count = 2 } }
+		_G.TakeInboxMoney(1)
+		SlashCmdList.PROFITEER("ledger 30")
+		local text = table.concat(wow.printed, "\n")
+		assert.matches("The last 30 days: 1 sales for 50c", text)
+		assert.matches("Cash profit 50c %(farmed mats free%); craft profit 30c", text)
+		assert.matches("Peacebloom: 2 sold for 50c", text)
+	end)
+end)

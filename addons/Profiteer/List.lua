@@ -91,8 +91,15 @@ List.SORTS = { "name", "profession", "profit", "margin", "cost", "learn", "stati
 
 -- Sorts rows by `key`; numbers biggest first unless `ascending`, text A-Z
 -- unless `ascending` is false. Rows without a value go last either way.
+-- Something to order rows by when the sort key ties: the recipe, the
+-- transaction's time, or the item.
+local function tiebreak(row)
+	return row.recipe and row.recipe.spell or row.event and row.event.t or row.item or 0
+end
+
 function List.Sort(rows, key, ascending)
-	local text = key == "name" or key == "profession"
+	local text = key == "name" or key == "profession" or key == "what" or key == "who"
+		or key == "shared" or key == "station"
 	if ascending == nil then ascending = text end
 	table.sort(rows, function(a, b)
 		local x, y = a[key], b[key]
@@ -103,7 +110,7 @@ function List.Sort(rows, key, ascending)
 			if ascending then return x < y end
 			return x > y
 		end
-		return a.recipe.spell < b.recipe.spell
+		return tiebreak(a) < tiebreak(b)
 	end)
 	return rows
 end

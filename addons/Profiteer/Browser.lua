@@ -1,7 +1,9 @@
 -- The profit browser: a window listing every recipe by profit, with filters
--- and a details panel. What it shows comes from List; this file only draws.
+-- and a details panel, and a Ledger tab for what your trading made. What it
+-- shows comes from List and LedgerView; this file only draws.
 local _, ns = ...
-local List, Prices, Format, AuctionatorSource = ns.List, ns.Prices, ns.Format, ns.AuctionatorSource
+local List, LedgerView, Prices, Format, AuctionatorSource =
+	ns.List, ns.LedgerView, ns.Prices, ns.Format, ns.AuctionatorSource
 
 local Browser = {}
 ns.Browser = Browser
@@ -12,35 +14,63 @@ local ROW_HEIGHT, ROWS = 18, 20
 local PAD = 12
 local TABS_Y, HEADER_Y = -66, -92
 
--- The columns of each tab. On the cooldown tab, the profession (they're all
--- alchemy and Mooncloth) gives way to which cooldown a recipe shares, and
--- "Listed" to the cooldown.
-local function columns(cooldowns)
-	return {
-		{ key = "name", title = "Item", width = 190, justify = "LEFT" },
-		cooldowns and { key = "shared", title = "Shared with", width = 85, justify = "LEFT" }
-			or { key = "profession", title = "Profession", width = 85, justify = "LEFT" },
-		{ key = "profit", title = "Profit", width = 78, justify = "RIGHT" },
-		{ key = "margin", title = "Margin", width = 52, justify = "RIGHT" },
-		{ key = "cost", title = "Cost", width = 72, justify = "RIGHT" },
-		{ key = "learn", title = "Recipe", width = 72, justify = "RIGHT" },
-		{ key = "station", title = "Station", width = 90, justify = "LEFT", indent = 8 },
-		cooldowns and { key = "cooldown", title = "Cooldown", width = 62, justify = "RIGHT" }
-			or { key = "days", title = "Listed", width = 62, justify = "RIGHT" },
-	}
+local function column(key, title, width, justify, indent)
+	return { key = key, title = title, width = width, justify = justify or "RIGHT", indent = indent }
 end
-local NUM_COLUMNS = 8
-local TEXT_COLUMNS = { name = true, profession = true, shared = true, station = true }
+
+-- The columns of each tab (and of each ledger view). On the cooldown tab, the
+-- profession (they're all alchemy and Mooncloth) gives way to which cooldown
+-- a recipe shares, and "Listed" to the cooldown.
+local COLUMNS = {
+	crafts = {
+		column("name", "Item", 190, "LEFT"), column("profession", "Profession", 85, "LEFT"),
+		column("profit", "Profit", 78), column("margin", "Margin", 52), column("cost", "Cost", 72),
+		column("learn", "Recipe", 72), column("station", "Station", 90, "LEFT", 8), column("days", "Listed", 62),
+	},
+	cooldowns = {
+		column("name", "Item", 190, "LEFT"), column("shared", "Shared with", 85, "LEFT"),
+		column("profit", "Profit", 78), column("margin", "Margin", 52), column("cost", "Cost", 72),
+		column("learn", "Recipe", 72), column("station", "Station", 90, "LEFT", 8), column("cooldown", "Cooldown", 62),
+	},
+	events = {
+		column("t", "When", 88, "LEFT"), column("what", "What", 100, "LEFT"), column("name", "Item", 170, "LEFT"),
+		column("n", "Qty", 35), column("money", "Gold", 78), column("cashProfit", "Cash profit", 80),
+		column("craftProfit", "Craft profit", 80), column("who", "Who", 70, "LEFT", 8),
+	},
+	items = {
+		column("name", "Item", 170, "LEFT"), column("sold", "Sold", 40), column("revenue", "Revenue", 78),
+		column("cashProfit", "Cash profit", 80), column("craftProfit", "Craft profit", 80),
+		column("bought", "Bought", 48), column("spent", "Spent", 78), column("farmed", "Farmed", 50),
+		column("crafted", "Crafted", 50),
+	},
+	recipes = {
+		column("name", "Recipe", 160, "LEFT"), column("profession", "Profession", 80, "LEFT"),
+		column("learn", "Learned for", 70), column("crafts", "Crafts", 45), column("sold", "Sold", 40),
+		column("revenue", "Revenue", 75), column("cashProfit", "Cash profit", 75),
+		column("craftProfit", "Craft profit", 75), column("net", "Net", 75),
+	},
+}
+local MAX_COLUMNS = 9
+local TEXT_COLUMNS = { name = true, profession = true, shared = true, station = true, what = true, who = true }
+-- What each tab or ledger view sorts by at first.
+local DEFAULT_SORT = { crafts = "profit", cooldowns = "profit", events = "t", items = "cashProfit",
+	recipes = "cashProfit" }
 
 local QUALITY_COLORS = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000" }
 local SCOPE_TEXT = { seen = "Seen in game", known = "Known by any character", all = "All recipes" }
 
 -- What the window is showing; kept between openings.
 local state = {
-	scope = "seen", character = nil, profession = nil, search = "", profitableOnly = false,
-	cooldowns = false, sort = "profit", ascending = nil, offset = 0, selected = nil,
+	tab = "crafts", scope = "seen", character = nil, profession = nil, search = "", profitableOnly = false,
+	cooldowns = false, period = "7", view = "events", items = "all", soldOnly = false,
+	sort = "profit", ascending = nil, offset = 0, selected = nil,
 }
 Browser.state = state
+
+-- Which column set is showing: the tab's, or on the Ledger tab, the view's.
+local function currentView()
+	return state.tab == "ledger" and state.view or state.tab
+end
 
 local frame, rows, headers, details, footer, buttons, tabs
 local calc, list = nil, {}
@@ -66,6 +96,17 @@ local function cellText(row, key)
 	if key == "cooldown" then return row.cooldown and Format.Duration(row.cooldown) or grey("-") end
 	if key == "shared" then return row.shared and colored("ffd100", row.shared) or grey("-") end
 	if key == "station" then return row.station or grey("-") end
+	-- Ledger columns
+	if key == "t" then return date("%d %b %H:%M", row.t) end
+	if key == "what" or key == "who" then return row[key] end
+	if key == "money" or key == "cashProfit" or key == "craftProfit" or key == "net" then
+		return money(row[key], true)
+	end
+	if key == "revenue" or key == "spent" then return row[key] > 0 and money(row[key]) or grey("-") end
+	if key == "n" then return tostring(row.n) end
+	if key == "sold" or key == "bought" or key == "farmed" or key == "crafted" or key == "crafts" then
+		return row[key] > 0 and tostring(row[key]) or grey("-")
+	end
 end
 
 local function shortName(characterKey)
@@ -176,12 +217,44 @@ local function showEntries()
 	return entries
 end
 
+-- The ledger's period and view: Today / 7 days..., Transactions / By item.
+local function choiceEntries(choices, field)
+	return function()
+		local entries = {}
+		for _, choice in ipairs(choices) do
+			entries[#entries + 1] = {
+				text = choice.text,
+				selected = function() return state[field] == choice.key end,
+				choose = function()
+					state[field], state.offset, state.selected = choice.key, 0, nil
+					if field == "view" then state.sort, state.ascending = DEFAULT_SORT[choice.key], nil end
+					Browser.Refresh()
+				end,
+			}
+		end
+		return entries
+	end
+end
+
 local function updateButtons()
+	local ledger = state.tab == "ledger"
+	buttons.profession:SetShown(not ledger)
+	buttons.show:SetShown(not ledger)
+	buttons.profitable:SetShown(not ledger)
+	buttons.period:SetShown(ledger)
+	buttons.view:SetShown(ledger)
+	-- The item filters don't apply to recipes.
+	buttons.items:SetShown(ledger and state.view ~= "recipes")
+	buttons.soldOnly:SetShown(ledger)
 	buttons.profession:Update()
 	buttons.show:Update()
+	buttons.period:Update()
+	buttons.view:Update()
+	buttons.items:Update()
 	buttons.profitable:SetText((state.profitableOnly and "[x]" or "[ ]") .. " Profitable only")
+	buttons.soldOnly:SetText((state.soldOnly and "[x]" or "[ ]") .. " Sold only")
 	for _, tab in ipairs(tabs) do
-		local active = tab.cooldowns == state.cooldowns
+		local active = tab.key == state.tab
 		tab.label:SetText(active and colored("ffd100", tab.title) or grey(tab.title))
 		tab.underline:SetShown(active)
 	end
@@ -193,7 +266,13 @@ end
 
 local function drawDetails()
 	local row = state.selected
-	details:SetText(row and table.concat(List.Details(row), "\n") or "Pick a recipe to see its costs.")
+	local lines
+	if state.tab == "ledger" then
+		lines = row and LedgerView.Details(row) or LedgerView.Summary(state)
+	else
+		lines = row and List.Details(row) or { "Pick a recipe to see its costs." }
+	end
+	details:SetText(table.concat(lines, "\n"))
 end
 
 local function sortedAscending(key)
@@ -201,20 +280,51 @@ local function sortedAscending(key)
 	return TEXT_COLUMNS[key] or false
 end
 
+-- Puts the headers and every row's cells where this view's columns go.
+local function layoutColumns(cols)
+	local x = 0
+	for i = 1, MAX_COLUMNS do
+		local col = cols[i]
+		local header = headers[i]
+		header:SetShown(col ~= nil)
+		if col then
+			header:ClearAllPoints()
+			header:SetPoint("TOPLEFT", PAD + x, HEADER_Y)
+			header:SetSize(col.width, ROW_HEIGHT)
+			header.label:ClearAllPoints()
+			header.label:SetPoint("LEFT", col.indent or 0, 0)
+			header.label:SetPoint("RIGHT")
+			header.label:SetJustifyH(col.justify)
+		end
+		for _, button in ipairs(rows) do
+			local cell = button.cells[i]
+			cell:SetShown(col ~= nil)
+			if col then
+				cell:ClearAllPoints()
+				cell:SetPoint("LEFT", x + (col.indent or 0), 0)
+				cell:SetWidth(col.width - (col.indent or 0))
+				cell:SetJustifyH(col.justify)
+			end
+		end
+		if col then x = x + col.width + 2 end
+	end
+end
+
 local function drawRows()
 	local maxOffset = math.max(0, #list - ROWS)
 	state.offset = math.max(0, math.min(state.offset, maxOffset))
-	local cols = columns(state.cooldowns)
-	for i, column in ipairs(cols) do
-		local arrow = state.sort == column.key and (sortedAscending(column.key) and " ^" or " v") or ""
-		headers[i].label:SetText(column.title .. arrow)
-		headers[i].key = column.key
+	local cols = COLUMNS[currentView()]
+	layoutColumns(cols)
+	for i, col in ipairs(cols) do
+		local arrow = state.sort == col.key and (sortedAscending(col.key) and " ^" or " v") or ""
+		headers[i].label:SetText(col.title .. arrow)
+		headers[i].key = col.key
 	end
 	for i, button in ipairs(rows) do
 		local row = list[state.offset + i]
 		button.row = row
 		if row then
-			for c, column in ipairs(cols) do button.cells[c]:SetText(cellText(row, column.key)) end
+			for c, col in ipairs(cols) do button.cells[c]:SetText(cellText(row, col.key)) end
 			button.selected:SetShown(row == state.selected)
 			button:Show()
 		else
@@ -222,7 +332,14 @@ local function drawRows()
 		end
 	end
 	local status
-	if not AuctionatorSource.Available() then
+	if state.tab == "ledger" then
+		local noun = { events = "transactions", items = "items", recipes = "recipes" }
+		status = string.format("%d %s", #list, noun[state.view])
+		if #list > ROWS then
+			status = status .. string.format(", showing %d-%d (scroll for more)", state.offset + 1,
+				math.min(#list, state.offset + ROWS))
+		end
+	elseif not AuctionatorSource.Available() then
 		status = "Auctionator isn't loaded: no auction prices."
 	elseif #list == 0 and state.scope == "seen" and not state.character then
 		status = "No recipes seen in the game yet. Open your professions or a trainer, or show all recipes."
@@ -247,19 +364,31 @@ function Browser.Refresh(reprice)
 	if reprice or not calc then
 		calc = Prices.NewCalculator({ reagentRecipes = "seen" })
 	end
-	-- A sort on a column the tab doesn't have falls back to profit.
+	-- A sort on a column the view doesn't have falls back to its usual one.
 	local hasSort = false
-	for _, column in ipairs(columns(state.cooldowns)) do
-		if column.key == state.sort then hasSort = true end
+	for _, col in ipairs(COLUMNS[currentView()]) do
+		if col.key == state.sort then hasSort = true end
 	end
-	if not hasSort then state.sort, state.ascending = "profit", nil end
+	if not hasSort then state.sort, state.ascending = DEFAULT_SORT[currentView()], nil end
 
-	list = List.Rows(calc, state)
+	-- Keep the picked row picked, if it's still there.
+	local function same(a, b)
+		if a.recipe then return b.recipe ~= nil and a.recipe.spell == b.recipe.spell end
+		if a.event then return a.event == b.event end
+		return a.item == b.item and b.event == nil and b.recipe == nil
+	end
+	if state.tab == "ledger" then
+		local views = { events = LedgerView.Events, items = LedgerView.Items, recipes = LedgerView.Recipes }
+		list = views[state.view](state)
+	else
+		state.cooldowns = state.tab == "cooldowns"
+		list = List.Rows(calc, state)
+	end
 	if state.selected then
-		local spell = state.selected.recipe.spell
+		local picked = state.selected
 		state.selected = nil
 		for _, row in ipairs(list) do
-			if row.recipe.spell == spell then state.selected = row end
+			if same(picked, row) then state.selected = row end
 		end
 	end
 	updateButtons()
@@ -340,18 +469,32 @@ local function build()
 		Browser.Refresh()
 	end)
 	buttons.profitable:SetPoint("LEFT", buttons.show, "RIGHT", 8, 0)
+	-- The Ledger tab's filters, in the same place.
+	buttons.period = newDropdown(frame, 140, choiceEntries(LedgerView.PERIODS, "period"))
+	buttons.period:SetPoint("LEFT", search, "RIGHT", 12, 0)
+	buttons.view = newDropdown(frame, 130, choiceEntries(LedgerView.VIEWS, "view"))
+	buttons.view:SetPoint("LEFT", buttons.period, "RIGHT", 8, 0)
+	buttons.items = newDropdown(frame, 170, choiceEntries(LedgerView.ITEMS, "items"))
+	buttons.items:SetPoint("LEFT", buttons.view, "RIGHT", 8, 0)
+	buttons.soldOnly = newButton(frame, 105, function()
+		state.soldOnly = not state.soldOnly
+		state.offset = 0
+		Browser.Refresh()
+	end)
+	buttons.soldOnly:SetPoint("LEFT", buttons.items, "RIGHT", 8, 0)
 	buttons.refresh = newButton(frame, 80, function() Browser.Refresh(true) end)
 	buttons.refresh:SetPoint("TOPRIGHT", -PAD - 6, -37)
 	buttons.refresh:SetText("Refresh")
 
-	-- Tabs: crafts you can repeat, and crafts with a cooldown.
+	-- Tabs: crafts you can repeat, crafts with a cooldown, and the ledger.
 	tabs = {}
 	local tabX = PAD
-	for _, def in ipairs({ { title = "Crafts", cooldowns = false }, { title = "Cooldowns", cooldowns = true } }) do
+	for _, def in ipairs({ { title = "Crafts", key = "crafts" }, { title = "Cooldowns", key = "cooldowns" },
+		{ title = "Ledger", key = "ledger" } }) do
 		local tab = CreateFrame("Button", nil, frame)
 		tab:SetSize(90, 20)
 		tab:SetPoint("TOPLEFT", tabX, TABS_Y)
-		tab.title, tab.cooldowns = def.title, def.cooldowns
+		tab.title, tab.key = def.title, def.key
 		tab.label = text(tab, "GameFontNormal", "CENTER")
 		tab.label:SetAllPoints()
 		tab.underline = tab:CreateTexture(nil, "ARTWORK")
@@ -360,23 +503,20 @@ local function build()
 		tab.underline:SetPoint("BOTTOMRIGHT")
 		tab.underline:SetColorTexture(1, 0.82, 0, 0.8)
 		tab:SetScript("OnClick", function()
-			state.cooldowns, state.offset, state.selected = def.cooldowns, 0, nil
+			if state.tab == def.key then return end
+			state.tab, state.offset, state.selected = def.key, 0, nil
+			state.sort, state.ascending = DEFAULT_SORT[currentView()], nil
 			Browser.Refresh()
 		end)
 		tabs[#tabs + 1] = tab
 		tabX = tabX + 96
 	end
 
-	-- Column headers: click to sort, again to reverse.
+	-- Column headers: click to sort, again to reverse. Placed per view by layoutColumns.
 	headers = {}
-	local x = PAD
-	for i, column in ipairs(columns(false)) do
+	for i = 1, MAX_COLUMNS do
 		local header = CreateFrame("Button", nil, frame)
-		header:SetSize(column.width, ROW_HEIGHT)
-		header:SetPoint("TOPLEFT", x, HEADER_Y)
-		header.label = text(header, "GameFontNormalSmall", column.justify)
-		header.label:SetPoint("LEFT", column.indent or 0, 0)
-		header.label:SetPoint("RIGHT")
+		header.label = text(header, "GameFontNormalSmall")
 		header:SetScript("OnClick", function(self)
 			if state.sort == self.key then
 				state.ascending = not sortedAscending(self.key)
@@ -386,7 +526,6 @@ local function build()
 			resort()
 		end)
 		headers[i] = header
-		x = x + column.width + 2
 	end
 
 	-- Rows
@@ -413,15 +552,9 @@ local function build()
 		button.selected:SetAllPoints()
 		button.selected:SetColorTexture(0.2, 0.6, 1, 0.25)
 		button.cells = {}
-		local cx = 0
-		for c, column in ipairs(columns(false)) do
-			local cell = text(button, "GameFontHighlightSmall", column.justify)
-			cell:SetPoint("LEFT", cx + (column.indent or 0), 0)
-			cell:SetWidth(column.width - (column.indent or 0))
-			button.cells[c] = cell
-			cx = cx + column.width + 2
+		for c = 1, MAX_COLUMNS do
+			button.cells[c] = text(button, "GameFontHighlightSmall")   -- placed per view by layoutColumns
 		end
-		assert(#button.cells == NUM_COLUMNS)
 		button:SetScript("OnClick", function(self)
 			state.selected = self.row
 			drawRows()
@@ -430,7 +563,8 @@ local function build()
 		button:SetScript("OnEnter", function(self)
 			if self.row and GameTooltip and GameTooltip.SetItemByID then
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-				GameTooltip:SetItemByID(self.row.recipe.item)
+				local row = self.row
+				GameTooltip:SetItemByID(row.recipe and row.recipe.item or row.event and row.event.item or row.item)
 				GameTooltip:Show()
 			end
 		end)

@@ -21,8 +21,9 @@ release workflow never uploads it. Install it with
 3. **Profit browser** (done): a window listing every recipe by profit, margin
    and how often it's listed, filtered by profession, search, or what your
    characters know, with each recipe's costs in detail.
-4. **Trade ledger**: posts, sales, expiries, purchases, crafts and vendor sales
-   on every character, with what each craft cost to make.
+4. **Trade ledger** (recording): purchases, sales, expiries, crafts, farming
+   and vendor trades on every character, with what each sale really made. See
+   below.
 5. **History and analysis**: daily price snapshots, profit over time, and which
    crafts were good investments, both in the game and exported to SQLite.
 
@@ -64,6 +65,53 @@ login and a few seconds after you close the auction house.
 - `/pf sync`: copy Auctionator's prices now.
 - `/pf scan`: read the open profession window again, and say how many recipes
   it lists and how many are learned.
+
+### The trade ledger
+
+Profiteer keeps everything you own as batches, across all your characters,
+each remembering where it came from and what it cost: bought (what you paid),
+farmed (looted or gathered: free, but worth that day's AH price) or crafted
+(the cost of its reagents). Crafting and selling use the oldest batches first.
+
+It records:
+
+- **Auction house** trades from the mailbox, as you collect each mail:
+  purchases, sales (after the AH cut), and auctions that expired or were
+  cancelled. Whatever window you buy and sell with, the mail is the same.
+- **Vendor** purchases, and items sold to a vendor.
+- **Crafts**, using up their reagents and adding what they made.
+- **Farmed**: everything you loot or gather, from your loot messages. Items
+  without an AH price (grey loot, soulbound gear) are valued at what a vendor
+  pays, so vendor trash shows up as profit too.
+- **Learning recipes**: the fee at a trainer, or the recipe item it used up
+  (when the ledger knows what that cost: bought or looted while recording).
+- **Gold** on each character, and the total across them each day.
+
+Every sale has two profits:
+
+- **Cash profit**: the gold you made. Farmed mats count as free.
+- **Craft profit**: what you made over selling the mats instead. Farmed mats
+  count at their AH value on the day you farmed them.
+
+The browser's **Ledger** tab shows it. Pick a period (today, the last 7 or 30
+days, or all time) and a view:
+
+- **Transactions**: each one, newest first.
+- **By item**: totals per item.
+- **By recipe**: per recipe, what learning it cost, how often you crafted
+  it, what its crafts sold for, both profits, and **Net**: cash profit less
+  the learning cost. Above zero, the recipe has paid for itself.
+
+**Items** narrows to materials and crafted goods (the recipe data's items) or
+the rest of your loot, and **Sold only** to sales. With nothing picked, the
+details panel sums up the period, all time, and the gold on your characters;
+pick a row to dig in. `/pf ledger [days]` gives a summary in chat.
+
+Recipes learned from a recipe item bought before Profiteer was recording have
+no learning cost. Not yet recorded: trades and mail with other players, the deposit lost on an
+auction that expires, and items used up other ways (destroyed, quest
+turn-ins), which stay in their batches. Items you owned before Profiteer was
+recording are costed at the AH price when used, and marked as estimated.
 
 ### Which recipes are real
 

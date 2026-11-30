@@ -29,6 +29,7 @@ describe("Profiteer browser", function()
 			UnitName = function() return "Crafter" end,
 			UnitGUID = function() return "Player-5106-0A1B2C3D" end,
 			UnitFactionGroup = function() return "Horde" end,
+			date = os.date,
 		})
 		wow.track("ProfiteerDB", "SLASH_PROFITEER1", "SLASH_PROFITEER2", "Auctionator", "ProfiteerBrowser",
 			"Profiteer_OnAddonCompartmentClick")
@@ -42,7 +43,8 @@ describe("Profiteer browser", function()
 		ns.Browser.state.scope, ns.Browser.state.character, ns.Browser.state.profession = "seen", nil, nil
 		ns.Browser.state.search, ns.Browser.state.profitableOnly = "", false
 		ns.Browser.state.sort, ns.Browser.state.ascending, ns.Browser.state.selected = "profit", nil, nil
-		ns.Browser.state.cooldowns, ns.Browser.state.offset = false, 0
+		ns.Browser.state.tab, ns.Browser.state.offset = "crafts", 0
+		ns.Browser.state.period, ns.Browser.state.view = "7", "events"
 	end)
 
 	it("opens and closes with /pf, and closes with Escape", function()
@@ -140,7 +142,7 @@ describe("Profiteer browser", function()
 		assert.are.equal("Listed", parts.headers[8].label:GetText())
 		for i = 1, visibleRows() do assert.are_not.matches("Arcanite Bar", cell(i, 1)) end
 		parts.tabs[2]:_Click()
-		assert.is_true(ns.Browser.state.cooldowns)
+		assert.are.equal("cooldowns", ns.Browser.state.tab)
 		assert.are.equal("Cooldown", parts.headers[8].label:GetText())
 		assert.are.equal("Shared with", parts.headers[2].label:GetText())
 		assert.matches("^14 recipes", parts.footer:GetText())   -- 12 transmutes, Gold Bar and Truesilver Bar
@@ -154,11 +156,11 @@ describe("Profiteer browser", function()
 		end
 		assert.is_true(found)
 		parts.tabs[1]:_Click()
-		assert.is_false(ns.Browser.state.cooldowns)
+		assert.are.equal("crafts", ns.Browser.state.tab)
 	end)
 
 	it("marks the station a recipe needs, and cooldowns of their own", function()
-		ns.Browser.state.scope, ns.Browser.state.cooldowns = "all", true
+		ns.Browser.state.scope, ns.Browser.state.tab = "all", "cooldowns"
 		ns.Browser.state.search = "Mooncloth"
 		slash("")
 		parts = ns.Browser._Parts()
@@ -208,5 +210,121 @@ describe("Profiteer browser", function()
 		ns.Seen.Mark(ELIXIR, "profession", TODAY)
 		ns.Core.Sync()
 		assert.are.equal(1, visibleRows())
+	end)
+
+	describe("Ledger tab", function()
+		local EARTHROOT, OUTPUT = 2449, 3382
+
+		before_each(function()
+			local ctx = { t = NOW - 3600, who = "Crafter-5106", market = function(item) return AH[item] end }
+			ns.Ledger.Farm(ctx, EARTHROOT, 4)
+			ns.Ledger.Buy(ctx, "buy_ah", OUTPUT, 2, 300)
+			ctx.t = NOW - 60
+			ns.Ledger.Sell(ctx, "sell_ah", OUTPUT, 1, 190)
+			ns.Ledger.Sell(ctx, "sell_ah", EARTHROOT, 4, 100)
+			ctx.t = NOW - 40 * 86400
+			ns.Ledger.Sell(ctx, "sell_vendor", EARTHROOT, 1, 5)   -- outside the last 7 days
+			slash("")
+			parts = ns.Browser._Parts()
+			parts.tabs[3]:_Click()
+		end)
+
+		it("swaps the recipe filters for period and view", function()
+			assert.are.equal("ledger", ns.Browser.state.tab)
+			assert.is_false(parts.buttons.profession:IsShown())
+			assert.is_true(parts.buttons.period:IsShown())
+			assert.are.equal("Last 7 days", parts.buttons.period:GetText())
+			assert.are.equal("Transactions", parts.buttons.view:GetText())
+		end)
+
+		it("lists transactions newest first", function()
+			assert.are.equal("4 transactions", parts.footer:GetText())
+			assert.are.equal("When", parts.headers[1].label:GetText():gsub(" [v^]$", ""))
+			assert.are.equal("Sold on AH", cell(1, 2))
+			assert.are.equal("Farmed", cell(4, 2))
+			assert.matches("Minor Troll's Blood Elixir", cell(1, 3) .. cell(2, 3))
+			assert.are.equal("Crafter", cell(1, 8))
+		end)
+
+		it("shows a sale's two profits", function()
+			for i = 1, visibleRows() do
+				if cell(i, 3):match("Earthroot") and cell(i, 2) == "Sold on AH" then
+					assert.matches("1s", cell(i, 6))       -- cash: farmed for free
+					assert.matches("20c", cell(i, 7))      -- craft: 100 - 4 x 20
+					parts.rows[i]:_Click()
+				end
+			end
+			assert.matches("Cash profit: 1s", parts.details:GetText())
+			assert.matches("4 farmed", parts.details:GetText())
+		end)
+
+		it("sums the period in the details panel", function()
+			assert.matches("Last 7 days\nSold: 2s 90c in 2 sales", parts.details:GetText())
+			parts.buttons.period:_MenuItems()[4].choose()
+			assert.matches("All time\nSold: 2s 95c in 3 sales", parts.details:GetText())
+		end)
+
+		it("totals by item", function()
+			parts.buttons.view:_MenuItems()[2].choose()
+			assert.are.equal("2 items", parts.footer:GetText())
+			assert.are.equal("Item", parts.headers[1].label:GetText())
+			assert.are.equal("Crafted", parts.headers[9].label:GetText())
+			assert.matches("Earthroot", cell(1, 1))                 -- most cash profit first
+			assert.are.equal("4", cell(1, 8))                       -- farmed
+		end)
+
+		it("filters to mats and crafted goods, other loot, or sales only", function()
+			ns.Ledger.Farm({ t = NOW - 30, who = "Crafter-5106" }, 12345, 1)   -- a sword: other loot
+			ns.Browser.Refresh()
+			assert.are.equal("5 transactions", parts.footer:GetText())
+			parts.buttons.items:_MenuItems()[3].choose()            -- other loot
+			assert.are.equal("1 transactions", parts.footer:GetText())
+			parts.buttons.items:_MenuItems()[2].choose()            -- mats & crafted goods
+			assert.are.equal("4 transactions", parts.footer:GetText())
+			parts.buttons.soldOnly:_Click()
+			assert.are.equal("2 transactions", parts.footer:GetText())
+			for i = 1, visibleRows() do assert.are.equal("Sold on AH", cell(i, 2)) end
+			parts.buttons.view:_MenuItems()[2].choose()             -- by item, sold only
+			assert.are.equal("2 items", parts.footer:GetText())
+		end)
+
+		it("shows whether a recipe paid for itself", function()
+			local ctx = { t = NOW - 30, who = "Crafter-5106", market = function(item) return AH[item] end }
+			local elixir = ns.Recipes.Get(ELIXIR)
+			ns.Ledger.LearnAtTrainer(ctx, elixir, 400)
+			ns.Ledger.Craft(ctx, elixir)          -- reagents not held: 10 + 2 x 20 + no price for the vial = 50
+			ns.Ledger.Craft(ctx, elixir)
+			-- Holding 1 elixir from the AH (the other was sold) and the 2 crafted: sell all 3 at 190 each.
+			ns.Ledger.Sell(ctx, "sell_ah", 3382, 3, 570)
+			parts.buttons.view:_MenuItems()[3].choose()
+			assert.are.equal("1 recipes", parts.footer:GetText())
+			assert.are.equal("Recipe", parts.headers[1].label:GetText())
+			assert.matches("Minor Troll's Blood Elixir", cell(1, 1))
+			assert.are.equal("4s", cell(1, 3))                 -- learned for
+			assert.are.equal("2", cell(1, 4))                  -- crafts
+			assert.are.equal("2", cell(1, 5))                  -- sold
+			-- The 2 crafted sold for 380, less their 100 cost = 280; less 400 to learn = -120.
+			assert.matches("2s 80c", cell(1, 7))
+			assert.matches("%-1s 20c", cell(1, 9))
+			parts.rows[1]:_Click()
+			local text = parts.details:GetText()
+			assert.matches("Learned for 4s, from a trainer", text)
+			assert.matches("Not paid back yet: 1s 20c to go", text)
+			assert.matches("about 1 more sold at the same profit", text)
+		end)
+
+		it("sums up all time and the gold on your characters", function()
+			ProfiteerDB.characters["Crafter-5106"] = { known = {}, money = 1500000 }
+			ns.Browser.Refresh()
+			assert.matches("All time: cash profit", parts.details:GetText())
+			assert.matches("Gold on your 1 character: 150g", parts.details:GetText())
+		end)
+
+		it("puts the recipe columns back on the Crafts tab", function()
+			parts.tabs[1]:_Click()
+			assert.is_true(parts.buttons.profession:IsShown())
+			assert.are.equal("Profession", parts.headers[2].label:GetText())
+			assert.is_false(parts.headers[9]:IsShown())
+		end)
 	end)
 end)

@@ -7,7 +7,8 @@
 --   recipes = { [spell] = { seen = { [how] = day }, learn = skill, cost = trainer cost,
 --                           yield = { min, max } } },
 --   characters = { ["Name-Realm"] = { known = { [spell] = true } } },
---   realms = { ["Realm-Faction"] = { history = { [item] = { [day] = "low:high:available" } } } },
+--   realms = { [auction house] = { history = { [item] = { [day] = "low:high:available" } } } },
+--   ledger = { lots = ..., events = ..., names = ... },   see Ledger.lua
 -- }
 local _, ns = ...
 

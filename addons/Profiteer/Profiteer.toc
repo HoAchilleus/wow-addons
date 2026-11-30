@@ -21,6 +21,9 @@ AuctionatorSource.lua
 Vendor.lua
 Seen.lua
 Prices.lua
+Ledger.lua
+Trades.lua
+LedgerView.lua
 List.lua
 Browser.lua
 MinimapButton.lua

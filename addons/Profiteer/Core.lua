@@ -188,6 +188,33 @@ function Core.ShowHistory(args)
 	if normal then say(string.format("Normal (median of %d days): %s", count, Format.Money(normal))) end
 end
 
+-- /pf ledger [days]: what your trading made over the last few days.
+function Core.LedgerSummary(args)
+	local days = tonumber(args:match("(%d+)")) or 7
+	local s = ns.Ledger.Summary(time() - days * 86400)
+	say(string.format("The last %d days: %d sales for %s, %d crafts, %s spent buying, farmed mats worth %s.",
+		days, s.sales, Format.Money(s.sold), s.crafts, Format.Money(s.bought), Format.Money(s.farmed)))
+	if s.sales == 0 then
+		say("No sales recorded yet. Sales are recorded as you collect their gold from the mailbox.")
+		return
+	end
+	say(string.format("Cash profit %s (farmed mats free); craft profit %s (farmed mats at their AH value).",
+		Format.Money(s.cashProfit), Format.Money(s.craftProfit)))
+	if s.estimated > 0 then
+		say(string.format("%d sales include items from before Profiteer was recording, costed at today's AH price.",
+			s.estimated))
+	end
+	local items = {}
+	for item, totals in pairs(s.byItem) do items[#items + 1] = { item = item, totals = totals } end
+	table.sort(items, function(a, b) return a.totals.cashProfit > b.totals.cashProfit end)
+	for i = 1, math.min(5, #items) do
+		local entry, info = items[i], Recipes.Item(items[i].item)
+		say(string.format("  %s: %d sold for %s, cash profit %s, craft profit %s",
+			info and info.name or ("item " .. entry.item), entry.totals.n, Format.Money(entry.totals.sold),
+			Format.Money(entry.totals.cashProfit), Format.Money(entry.totals.craftProfit)))
+	end
+end
+
 local function onSlash(msg)
 	local command, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	command = command:lower()
@@ -206,6 +233,8 @@ local function onSlash(msg)
 		end
 	elseif command == "history" then
 		Core.ShowHistory(rest)
+	elseif command == "ledger" then
+		Core.LedgerSummary(rest)
 	elseif command == "minimap" then
 		if ns.MinimapButton.Toggle() then
 			say("Minimap button shown.")
@@ -223,6 +252,7 @@ local function onSlash(msg)
 		say("/pf - open the profit browser (also in the addon menu by the minimap)")
 		say("/pf top [n] [all|seen|known] [profession] - most profitable crafts, in chat")
 		say("/pf history <item> - daily auction prices")
+		say("/pf ledger [days] - what your trading made (default: the last 7 days)")
 		say("/pf status - what Profiteer knows so far")
 		say("/pf sync - copy Auctionator's latest prices now")
 		say("/pf scan - read the open profession window again")
@@ -236,10 +266,14 @@ end
 
 local handlers = {
 	ADDON_LOADED = function(name)
-		if name == ADDON then Store.Init() end
+		if name == ADDON then
+			Store.Init()
+			ns.Trades.Init()
+		end
 	end,
 	PLAYER_LOGIN = function()
 		ns.MinimapButton.Update()
+		ns.Trades.RecordGold()
 		C_Timer.After(SYNC_DELAY_LOGIN, Core.Sync)
 	end,
 	AUCTION_HOUSE_CLOSED = function()
@@ -254,6 +288,15 @@ local handlers = {
 	TRADE_SKILL_DATA_SOURCE_CHANGED = onProfession,
 	NEW_RECIPE_LEARNED = onProfession,
 }
+
+-- The ledger's events too; where both listen to one, both run.
+for event, handler in pairs(ns.Trades.events) do
+	local existing = handlers[event]
+	handlers[event] = existing and function(...)
+		existing(...)
+		handler(...)
+	end or handler
+end
 
 local frame = CreateFrame("Frame")
 for event in pairs(handlers) do frame:RegisterEvent(event) end

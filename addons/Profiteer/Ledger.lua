@@ -1,0 +1,207 @@
+-- The trade ledger: what you bought, farmed, crafted and sold, and what each
+-- sale really made. No game API here; Trades.lua feeds it from the game.
+--
+-- Everything you own is kept as batches ("lots") per item, across all your
+-- characters, each remembering where it came from and what it cost:
+--   cash   gold actually paid per item (farmed: 0; crafted: its reagents' cash)
+--   value  what it was worth per item when you got it (bought: what you paid;
+--          farmed: the AH price that day; crafted: its reagents' value)
+-- Crafting and selling use up the oldest batches first. Each sale records
+-- two profits:
+--   cash profit   proceeds - cash: the gold you made (farmed mats were free)
+--   craft profit  proceeds - value: what you made over selling the mats
+--
+-- ProfiteerDB.ledger = {
+--   lots = { [item] = { { n, cash, value, src, spell, t }, ... } },   oldest first
+--   events = { { t, who, kind, item, n, money, cash, value, est, from, spells, spell }, ... },
+--   names = { [name] = item },   for invoices that only name the item
+-- }
+local _, ns = ...
+
+local Ledger = {}
+ns.Ledger = Ledger
+
+-- Kinds of event, and whether money came in (+) or went out (-).
+Ledger.KINDS = {
+	buy_ah = -1, buy_vendor = -1, farm = 0, craft = 0, sell_ah = 1, sell_vendor = 1,
+	expired = 0, cancelled = 0, learn = -1,
+}
+
+local function db()
+	local d = ProfiteerDB.ledger
+	if not d then
+		d = { lots = {}, events = {} }
+		ProfiteerDB.ledger = d
+	end
+	return d
+end
+Ledger.DB = db
+
+-- Adds `n` of an item at `cash` and `value` per item.
+function Ledger.Add(item, n, cash, value, src, spell, t)
+	if n <= 0 then return end
+	local lots = db().lots[item] or {}
+	lots[#lots + 1] = { n = n, cash = cash, value = value, src = src, spell = spell, t = t }
+	db().lots[item] = lots
+end
+
+-- How many of an item the ledger holds.
+function Ledger.Held(item)
+	local total = 0
+	for _, lot in ipairs(db().lots[item] or {}) do total = total + lot.n end
+	return total
+end
+
+-- Takes `n` of an item, oldest batches first. Items the ledger doesn't hold
+-- (owned before Profiteer, or from somewhere it can't see) are costed at
+-- `fallback` per item for both cash and value, and the result marked
+-- estimated. Returns { cash, value, est, from = { [src] = n },
+-- spells = { [spell] = { n, cash, value } } }: what each recipe made of it,
+-- and what that part cost.
+function Ledger.Take(item, n, fallback)
+	local out = { cash = 0, value = 0, est = false, from = {}, spells = {} }
+	local lots = db().lots[item] or {}
+	while n > 0 and #lots > 0 do
+		local lot = lots[1]
+		local used = math.min(n, lot.n)
+		out.cash = out.cash + used * lot.cash
+		out.value = out.value + used * lot.value
+		out.from[lot.src] = (out.from[lot.src] or 0) + used
+		if lot.spell then
+			local part = out.spells[lot.spell] or { n = 0, cash = 0, value = 0 }
+			part.n, part.cash, part.value = part.n + used, part.cash + used * lot.cash, part.value + used * lot.value
+			out.spells[lot.spell] = part
+		end
+		lot.n = lot.n - used
+		n = n - used
+		if lot.n <= 0 then table.remove(lots, 1) end
+	end
+	if #lots == 0 then db().lots[item] = nil end
+	if n > 0 then
+		out.est = true
+		out.cash = out.cash + n * (fallback or 0)
+		out.value = out.value + n * (fallback or 0)
+		out.from.unknown = (out.from.unknown or 0) + n
+	end
+	return out
+end
+
+local function record(event)
+	local events = db().events
+	events[#events + 1] = event
+	return event
+end
+
+-- The calls below take `ctx` = { t = time, who = character key,
+-- market = function(item) -> AH price per item or nil }.
+
+local function market(ctx, item)
+	return ctx.market and ctx.market(item) or 0
+end
+
+-- Bought `n` for `paid` in total, on the AH ("buy_ah") or from a vendor.
+function Ledger.Buy(ctx, kind, item, n, paid)
+	local unit = paid / n
+	Ledger.Add(item, n, unit, unit, kind == "buy_ah" and "auction" or "vendor", nil, ctx.t)
+	return record({ t = ctx.t, who = ctx.who, kind = kind, item = item, n = n, money = -paid })
+end
+
+-- Looted or gathered `n`: free in cash, worth the AH price that day.
+function Ledger.Farm(ctx, item, n)
+	local value = market(ctx, item)
+	Ledger.Add(item, n, 0, value, "farmed", nil, ctx.t)
+	return record({ t = ctx.t, who = ctx.who, kind = "farm", item = item, n = n, money = 0, value = value * n })
+end
+
+-- Crafted `recipe` once, making `made` items: uses up the reagents and adds
+-- the output at their combined cost.
+function Ledger.Craft(ctx, recipe, made)
+	local cash, value, est = 0, 0, false
+	for _, reagent in ipairs(recipe.reagents) do
+		local used = Ledger.Take(reagent.item, reagent.count, market(ctx, reagent.item))
+		cash, value, est = cash + used.cash, value + used.value, est or used.est
+	end
+	made = math.max(1, made or recipe.count)
+	Ledger.Add(recipe.item, made, cash / made, value / made, "craft", recipe.spell, ctx.t)
+	return record({
+		t = ctx.t, who = ctx.who, kind = "craft", item = recipe.item, n = made, money = 0,
+		cash = cash, value = value, est = est or nil, spell = recipe.spell,
+	})
+end
+
+-- Sold `n` for `proceeds` (after the AH cut), on the AH ("sell_ah") or to a vendor.
+function Ledger.Sell(ctx, kind, item, n, proceeds)
+	local used = Ledger.Take(item, n, market(ctx, item))
+	return record({
+		t = ctx.t, who = ctx.who, kind = kind, item = item, n = n, money = proceeds,
+		cash = used.cash, value = used.value, est = used.est or nil, from = used.from,
+		spells = next(used.spells) and used.spells or nil,
+	})
+end
+
+-- Learned a recipe from a trainer, paying `fee`.
+function Ledger.LearnAtTrainer(ctx, recipe, fee)
+	return record({
+		t = ctx.t, who = ctx.who, kind = "learn", item = recipe.item, n = 1, money = -fee,
+		cash = fee, value = fee, spell = recipe.spell, src = "trainer",
+	})
+end
+
+-- Learned a recipe from its recipe item (pattern, plans...), using it up.
+-- Only when the ledger holds one, so its cost is known.
+function Ledger.LearnFromItem(ctx, recipe, item)
+	if Ledger.Held(item) < 1 then return nil end
+	local used = Ledger.Take(item, 1)
+	local src = next(used.from)
+	return record({
+		t = ctx.t, who = ctx.who, kind = "learn", item = recipe.item, n = 1, money = 0,
+		cash = used.cash, value = used.value, spell = recipe.spell, src = src, recipeItem = item,
+	})
+end
+
+-- An auction came back unsold ("expired") or was cancelled: nothing changes
+-- hands, but it shows how well something sells.
+function Ledger.Returned(ctx, kind, item, n)
+	return record({ t = ctx.t, who = ctx.who, kind = kind, item = item, n = n, money = 0 })
+end
+
+-- Cash and craft profit of a sale event.
+function Ledger.Profit(event)
+	if not Ledger.KINDS[event.kind] or Ledger.KINDS[event.kind] <= 0 then return nil end
+	return event.money - (event.cash or 0), event.money - (event.value or 0)
+end
+
+-- Totals over events since `since` (a time), for summaries:
+--   sold, bought, farmed (value), cashProfit, craftProfit, sales, crafts,
+--   byItem = { [item] = { sold, cashProfit, craftProfit, n } }
+function Ledger.Summary(since)
+	local s = { sold = 0, bought = 0, farmed = 0, cashProfit = 0, craftProfit = 0, sales = 0, crafts = 0,
+		returned = 0, estimated = 0, learned = 0, learnSpent = 0, byItem = {} }
+	for _, e in ipairs(db().events) do
+		if e.t >= since then
+			if e.kind == "sell_ah" or e.kind == "sell_vendor" then
+				local cashProfit, craftProfit = Ledger.Profit(e)
+				s.sold = s.sold + e.money
+				s.cashProfit = s.cashProfit + cashProfit
+				s.craftProfit = s.craftProfit + craftProfit
+				s.sales = s.sales + 1
+				if e.est then s.estimated = s.estimated + 1 end
+				local item = s.byItem[e.item] or { sold = 0, cashProfit = 0, craftProfit = 0, n = 0 }
+				item.sold, item.n = item.sold + e.money, item.n + e.n
+				item.cashProfit, item.craftProfit = item.cashProfit + cashProfit, item.craftProfit + craftProfit
+				s.byItem[e.item] = item
+			elseif e.kind == "buy_ah" or e.kind == "buy_vendor" then
+				s.bought = s.bought - e.money
+			elseif e.kind == "farm" then
+				s.farmed = s.farmed + (e.value or 0)
+			elseif e.kind == "craft" then
+				s.crafts = s.crafts + 1
+			elseif e.kind == "expired" or e.kind == "cancelled" then
+				s.returned = s.returned + 1
+			elseif e.kind == "learn" then
+				s.learned, s.learnSpent = s.learned + 1, s.learnSpent + (e.cash or 0)
+			end
+		end
+	end
+	return s
+end

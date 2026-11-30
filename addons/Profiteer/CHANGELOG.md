@@ -33,3 +33,12 @@ All notable changes to Profiteer. The format follows
 - A Recipe column with what learning each unknown recipe costs.
 - A Station column with where each recipe must be crafted, and on the
   Cooldowns tab, which recipes share a cooldown.
+- The trade ledger: AH purchases, sales and returned auctions from the
+  mailbox, vendor trades, crafts and farmed materials, kept as batches across
+  your characters. Each sale records a cash profit (farmed mats free) and a
+  craft profit (farmed mats at their AH value). The browser's Ledger tab lists
+  transactions, totals per item, or totals per recipe (with whether learning
+  it paid off) over a period, filtered to mats and crafted goods, other loot,
+  or sales; `/pf ledger [days]` sums it up in chat.
+- Everything looted is recorded, valued at the vendor price when it has no AH
+  price; learning recipes and the gold on each character are recorded too.
