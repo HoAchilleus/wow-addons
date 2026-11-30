@@ -107,6 +107,18 @@ def test_package_contents(repo, tmp_path):
     ]
 
 
+def test_package_includes_game_textures_from_media(repo, tmp_path):
+    media = repo / "addons" / "Demo" / "media"
+    media.mkdir()
+    (media / "icon.tga").write_bytes(b"tga")
+    (media / "icon.png").write_bytes(b"png")   # an image source, not loaded by the game
+    zip_path = release.package("Demo", tmp_path / "dist", repo / "addons", repo)
+    with zipfile.ZipFile(zip_path) as zf:
+        names = zf.namelist()
+    assert "Demo/media/icon.tga" in names
+    assert "Demo/media/icon.png" not in names
+
+
 def test_package_refuses_broken_addon(repo, tmp_path):
     (repo / "addons" / "Demo" / "Core.lua").unlink()
     with pytest.raises(release.ReleaseError, match="Core.lua"):

@@ -47,6 +47,9 @@ TAG_RE = re.compile(r"^(?P<addon>[A-Za-z0-9_-]+)/v(?P<version>.+)$")
 SHARED_FILES = ("LICENSE",)
 # Files from the addon folder shipped alongside the .toc's own files.
 ADDON_DOC_FILES = ("README.md", "CHANGELOG.md")
+# Textures the game loads from an addon's media/ folder (icons named in the
+# .toc, for one). Image sources there (.png, .svg) are left out.
+MEDIA_SUFFIXES = (".tga", ".blp")
 
 
 class ReleaseError(Exception):
@@ -158,6 +161,9 @@ def package(name: str, out: Path, root: Path = ADDONS, repo: Path = REPO) -> Pat
     for doc in ADDON_DOC_FILES:
         if (folder / doc).is_file():
             entries[f"{name}/{doc}"] = folder / doc
+    for media in sorted((folder / "media").rglob("*")) if (folder / "media").is_dir() else []:
+        if media.is_file() and media.suffix.lower() in MEDIA_SUFFIXES:
+            entries[f"{name}/{media.relative_to(folder).as_posix()}"] = media
     for shared in SHARED_FILES:
         if (repo / shared).is_file():
             entries[f"{name}/{shared}"] = repo / shared

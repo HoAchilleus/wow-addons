@@ -77,8 +77,9 @@ Releases are per addon and start from a tag named `<Name>/v<version>`:
    ```
 
 The release workflow checks that the tag matches the `.toc`, runs every check,
-builds `<Name>-<version>.zip` (the `.toc`, its files, README, CHANGELOG and
-LICENSE, without tests), and creates a GitHub release with that version's
+builds `<Name>-<version>.zip` (the `.toc`, its files, the game textures in
+`media/` (`.tga`, `.blp`), README, CHANGELOG and LICENSE, without tests), and
+creates a GitHub release with that version's
 changelog. A version with a suffix, like `1.1.0-beta.1`, becomes a
 pre-release (and a beta on CurseForge).
 
