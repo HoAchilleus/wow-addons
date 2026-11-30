@@ -42,3 +42,10 @@ All notable changes to Profiteer. The format follows
   or sales; `/pf ledger [days]` sums it up in chat.
 - Everything looted is recorded, valued at the vendor price when it has no AH
   price; learning recipes and the gold on each character are recorded too.
+- The details panel sets out the numbers as labelled rows under headings, with
+  the headline figure larger and profits in green or red, instead of prose.
+- The window remembers where it was dragged to and what it was showing.
+
+### Fixed
+
+- The window's close button works in combat.

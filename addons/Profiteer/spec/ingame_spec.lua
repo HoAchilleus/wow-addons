@@ -98,7 +98,7 @@ describe("Profiteer in the game", function()
 			ProfiteerDB.characters["Crafter-"] = { known = { [ELIXIR] = true } }
 			ProfiteerDB.characters["Crafter-5106"] = { known = { [WIZARD_OIL] = true } }
 			_G.Auctionator = fakeAuctionator({}, {})
-			ns.Core.Sync()
+			ns.Sync.Run()
 			assert.is_nil(ProfiteerDB.realms["-Horde"])
 			assert.are.same({ [TODAY] = "1:1:" }, ProfiteerDB.realms["PvE Horde"].history[7])
 			assert.is_nil(ProfiteerDB.characters["Crafter-"])
@@ -261,7 +261,7 @@ describe("Profiteer in the game", function()
 
 	describe("Sync", function()
 		it("does nothing without Auctionator", function()
-			assert.is_nil(ns.Core.Sync())
+			assert.is_nil(ns.Sync.Run())
 		end)
 
 		it("copies Auctionator's history and notes recipe items on the AH", function()

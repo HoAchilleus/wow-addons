@@ -27,6 +27,12 @@ local function context()
 	return { t = time(), who = Store.CharacterKey(), market = Trades.Worth }
 end
 
+-- Passes on a recorded ledger event, announcing it (the browser refreshes).
+local function recorded(event)
+	if event then ns.Events.Fire(ns.Events.LEDGER_UPDATED, event) end
+	return event
+end
+
 -- Some values are hidden from addons in combat; leave those alone.
 local function secret(value)
 	return issecretvalue ~= nil and issecretvalue(value)
@@ -90,18 +96,18 @@ function Trades.OnCollect(index, taking)
 	if invoiceType == "seller" and taking ~= "item" and (money or 0) > 0 then
 		local item = Trades.ItemByName(itemName)
 		if item then
-			return Ledger.Sell(ctx, "sell_ah", item, count or 1, (bid or 0) - (consignment or 0))
+			return recorded(Ledger.Sell(ctx, "sell_ah", item, count or 1, (bid or 0) - (consignment or 0)))
 		end
 	elseif invoiceType == "buyer" and taking ~= "money" and hasItem then
 		local item = attachment or Trades.ItemByName(itemName)
 		if item then
-			return Ledger.Buy(ctx, "buy_ah", item, attachmentCount or count or 1, bid or 0)
+			return recorded(Ledger.Buy(ctx, "buy_ah", item, attachmentCount or count or 1, bid or 0))
 		end
 	elseif not invoiceType and taking ~= "money" and hasItem and attachment and subject then
 		for kind, format in pairs({ expired = AUCTION_EXPIRED_MAIL_SUBJECT, cancelled = AUCTION_REMOVED_MAIL_SUBJECT }) do
 			local pattern = subjectPattern(format)
 			if pattern and subject:match(pattern) then
-				return Ledger.Returned(ctx, kind, attachment, attachmentCount or 1)
+				return recorded(Ledger.Returned(ctx, kind, attachment, attachmentCount or 1))
 			end
 		end
 	end
@@ -146,7 +152,7 @@ function Trades.OnMerchantBuy(index, quantity)
 	if currency or not price or price <= 0 then return nil end
 	stack = math.max(1, stack or 1)
 	local n = quantity or stack
-	return Ledger.Buy(context(), "buy_vendor", item, n, price / stack * n)
+	return recorded(Ledger.Buy(context(), "buy_vendor", item, n, price / stack * n))
 end
 
 local function merchantOpen()
@@ -171,7 +177,7 @@ function Trades.OnUseContainerItem(bag, slot)
 	local price = sellPrice(info.itemID)
 	if not price or price <= 0 then return nil end
 	local n = info.stackCount or 1
-	return Ledger.Sell(context(), "sell_vendor", info.itemID, n, price * n)
+	return recorded(Ledger.Sell(context(), "sell_vendor", info.itemID, n, price * n))
 end
 
 ---------------------------------------------------------------------------
@@ -182,7 +188,7 @@ function Trades.OnSpellcast(unit, spell)
 	if unit ~= "player" or secret(spell) then return nil end
 	local recipe = Recipes.Get(spell)
 	if not recipe then return nil end
-	return Ledger.Craft(context(), recipe, math.floor(Seen.Yield(recipe) + 0.5))
+	return recorded(Ledger.Craft(context(), recipe, math.floor(Seen.Yield(recipe) + 0.5)))
 end
 
 local lootPattern = Trades.Pattern
@@ -200,7 +206,7 @@ function Trades.OnLoot(text)
 	local item = itemFromLink(link)
 	if not item then return nil end
 	Trades.LearnName(item, link:match("%[(.-)%]"))
-	return Ledger.Farm(context(), item, tonumber(n) or 1)
+	return recorded(Ledger.Farm(context(), item, tonumber(n) or 1))
 end
 
 ---------------------------------------------------------------------------
@@ -213,7 +219,7 @@ function Trades.OnTrainerBuy(index)
 	local recipe = item and Recipes.ByItem(item)[1]
 	local fee = GetTrainerServiceCost(index)
 	if not recipe or not fee or fee <= 0 then return nil end
-	return Ledger.LearnAtTrainer(context(), recipe, fee)
+	return recorded(Ledger.LearnAtTrainer(context(), recipe, fee))
 end
 
 -- A recipe just learned: if from a recipe item the ledger holds, its cost.
@@ -222,7 +228,7 @@ function Trades.OnRecipeLearned(spell)
 	local recipe = Recipes.Get(spell)
 	local item = recipe and Recipes.TaughtBy(spell)
 	if not item then return nil end
-	return Ledger.LearnFromItem(context(), recipe, item)
+	return recorded(Ledger.LearnFromItem(context(), recipe, item))
 end
 
 ---------------------------------------------------------------------------
@@ -245,18 +251,31 @@ end
 -- Set up
 ---------------------------------------------------------------------------
 
+-- Hooks the game's functions; safe to call again (each is hooked once).
+local hooked = {}
 function Trades.Init()
-	wrapMail()
-	if BuyMerchantItem then hooksecurefunc("BuyMerchantItem", Trades.OnMerchantBuy) end
-	if BuyTrainerService then hooksecurefunc("BuyTrainerService", Trades.OnTrainerBuy) end
-	if C_Container and C_Container.UseContainerItem then
+	if not hooked.mail then
+		hooked.mail = true
+		wrapMail()
+	end
+	if BuyMerchantItem and not hooked.merchant then
+		hooked.merchant = true
+		hooksecurefunc("BuyMerchantItem", Trades.OnMerchantBuy)
+	end
+	if BuyTrainerService and not hooked.trainer then
+		hooked.trainer = true
+		hooksecurefunc("BuyTrainerService", Trades.OnTrainerBuy)
+	end
+	if C_Container and C_Container.UseContainerItem and not hooked.bags then
+		hooked.bags = true
 		hooksecurefunc(C_Container, "UseContainerItem", Trades.OnUseContainerItem)
 	end
 end
 
-Trades.events = {
-	UNIT_SPELLCAST_SUCCEEDED = function(unit, _, spell) Trades.OnSpellcast(unit, spell) end,
-	CHAT_MSG_LOOT = function(text) Trades.OnLoot(text) end,
-	NEW_RECIPE_LEARNED = function(spell) Trades.OnRecipeLearned(spell) end,
-	PLAYER_MONEY = function() Trades.RecordGold() end,
-}
+local Events = ns.Events
+Events.OnLoad(Trades.Init)
+Events.On("PLAYER_LOGIN", function() Trades.RecordGold() end)
+Events.On("PLAYER_MONEY", function() Trades.RecordGold() end)
+Events.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell) Trades.OnSpellcast(unit, spell) end)
+Events.On("CHAT_MSG_LOOT", function(text) Trades.OnLoot(text) end)
+Events.On("NEW_RECIPE_LEARNED", function(spell) Trades.OnRecipeLearned(spell) end)

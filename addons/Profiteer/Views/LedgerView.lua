@@ -1,11 +1,11 @@
 -- What the browser's Ledger tab shows: transactions or totals per item over a
--- period, and the text for its details panel. No frames here.
+-- period, and the sheets for its details panel. No frames here.
 local _, ns = ...
 
 local LedgerView = {}
 ns.LedgerView = LedgerView
 
-local Ledger, Recipes, Format = ns.Ledger, ns.Recipes, ns.Format
+local Ledger, Recipes, Format, Sheet = ns.Ledger, ns.Recipes, ns.Format, ns.Sheet
 
 LedgerView.PERIODS = {
 	{ key = "today", text = "Today" },
@@ -194,106 +194,134 @@ function LedgerView.Gold()
 	return total, count
 end
 
--- The details panel with nothing picked: the period's totals.
+local function money(copper)
+	return Format.Money(copper or 0)
+end
+
+local function profitRow(sheet, label, copper, big)
+	sheet:Row(label, money(copper), { tone = Sheet.Tone(copper), big = big })
+end
+
+-- The details panel with nothing picked: the period's totals, all time, and
+-- the gold on your characters.
 function LedgerView.Summary(opts)
-	local s = Ledger.Summary(LedgerView.Since(opts.period or "7"))
-	local lines = { LedgerView.PeriodText(opts.period or "7") }
-	local function add(fmt, ...) lines[#lines + 1] = string.format(fmt, ...) end
-	add("Sold: %s in %d sales", Format.Money(s.sold), s.sales)
-	add("Cash profit: %s", Format.Money(s.cashProfit))
-	add("  the gold you made; farmed mats count as free")
-	add("Craft profit: %s", Format.Money(s.craftProfit))
-	add("  what you made over selling the mats; farmed mats at their AH value")
-	add("Spent buying: %s", Format.Money(s.bought))
-	add("Farmed: mats worth %s", Format.Money(s.farmed))
-	add("Crafts: %d", s.crafts)
-	if s.learned > 0 then add("Recipes learned: %d, for %s", s.learned, Format.Money(s.learnSpent)) end
-	if s.returned > 0 then add("Auctions returned unsold: %d", s.returned) end
-	add(" ")
-	if (opts.period or "7") ~= "all" then
+	local period = opts.period or "7"
+	local s = Ledger.Summary(LedgerView.Since(period))
+	local sheet = Sheet.New(LedgerView.PeriodText(period))
+	sheet:Subtitle(string.format("%d sales · %d crafts", s.sales, s.crafts))
+
+	sheet:Header("Profit")
+	profitRow(sheet, "Cash profit", s.cashProfit, true)
+	profitRow(sheet, "Craft profit", s.craftProfit)
+	sheet:Row("Sold for", money(s.sold))
+
+	sheet:Header("Activity")
+	sheet:Row("Spent buying", money(s.bought))
+	sheet:Row("Farmed", money(s.farmed), { note = "value" })
+	if s.learned > 0 then sheet:Row("Recipes learned", money(s.learnSpent), { note = tostring(s.learned) }) end
+	if s.returned > 0 then sheet:Row("Unsold auctions", tostring(s.returned)) end
+
+	if period ~= "all" then
 		local all = Ledger.Summary(0)
-		add("All time: cash profit %s, craft profit %s from %d sales", Format.Money(all.cashProfit),
-			Format.Money(all.craftProfit), all.sales)
+		sheet:Header("All time")
+		profitRow(sheet, "Cash profit", all.cashProfit)
+		profitRow(sheet, "Craft profit", all.craftProfit)
 	end
 	local gold, characters = LedgerView.Gold()
 	if characters > 0 then
-		add("Gold on your %d character%s: %s", characters, characters == 1 and "" or "s", Format.Money(gold))
+		sheet:Header("Account")
+		sheet:Row("Gold", money(gold), { tone = "gold",
+			note = characters .. (characters == 1 and " character" or " characters") })
 	end
-	if s.estimated > 0 then
-		add("%d sales used items from before Profiteer was recording, costed at the AH price.", s.estimated)
-	end
-	if s.sales == 0 then
-		add(" ")
-		add("Sales are recorded as you collect their gold from the mailbox.")
-	end
-	return lines
+
+	if s.estimated > 0 then sheet:Note(s.estimated .. " sales partly costed at the AH price", "muted") end
+	sheet:Note("Cash: farmed mats free. Craft: farmed mats at their value.", "muted")
+	return sheet
 end
 
-local SOURCE_TEXT = { auction = "bought on the AH", vendor = "bought at a vendor", farmed = "farmed",
-	craft = "crafted", unknown = "from before Profiteer was recording" }
+local SOURCE_TEXT = { auction = "bought on AH", vendor = "bought at vendor", farmed = "farmed",
+	craft = "crafted", unknown = "from before recording" }
 
--- The details panel for a picked row.
-function LedgerView.Details(row)
-	local lines = { row.name }
-	local function add(fmt, ...) lines[#lines + 1] = string.format(fmt, ...) end
-	local e = row.event
-	if row.spell then
-		add("%s recipe", row.profession)
-		if row.learn then
-			local from = { trainer = "a trainer", auction = "the AH", vendor = "a vendor" }
-			add("Learned for %s, from %s", Format.Money(row.learn), from[row.learnedFrom] or "a recipe item")
-		else
-			add("What learning it cost isn't recorded (learned before Profiteer, or in another period).")
+-- The details panel for a picked recipe row (By recipe).
+local function recipeDetails(row)
+	local sheet = Sheet.New(row.name, row.quality)
+	sheet:Subtitle(row.profession .. " recipe")
+	sheet:Header("Payback")
+	if row.learn then
+		sheet:Row("Net", money(row.net), { tone = Sheet.Tone(row.net), big = true,
+			note = row.net >= 0 and "paid for itself" or "not paid back yet", noteTone = row.net >= 0 and "good" or "bad" })
+		local from = { trainer = "trainer", auction = "AH", vendor = "vendor" }
+		sheet:Row("Learned for", money(row.learn), { note = from[row.learnedFrom] or "recipe item" })
+		if row.net < 0 and row.sold > 0 and row.cashProfit > 0 then
+			local sales = math.ceil(-row.net / (row.cashProfit / row.sold))
+			sheet:Row("To pay back", "~" .. sales .. (sales == 1 and " more sale" or " more sales"))
 		end
-		add("Crafted %d time%s, making %d", row.crafts, row.crafts == 1 and "" or "s", row.made)
-		add("Sold: %d for %s", row.sold, Format.Money(row.revenue))
-		add("Cash profit: %s", Format.Money(row.cashProfit))
-		add("Craft profit: %s", Format.Money(row.craftProfit))
-		if row.learn then
-			if row.net >= 0 then
-				add("Paid for itself: %s ahead after the recipe's cost", Format.Money(row.net))
-			else
-				add("Not paid back yet: %s to go", Format.Money(-row.net))
-				if row.sold > 0 and row.cashProfit > 0 then
-					add("  about %d more sold at the same profit", math.ceil(-row.net / (row.cashProfit / row.sold)))
-				end
-			end
-		end
-		return lines
-	end
-	if e then
-		add("%s, %s", row.what, date("%d %b %Y %H:%M", e.t))
-		add("By %s, %d item%s", row.who, e.n, e.n == 1 and "" or "s")
-		if e.money < 0 then add("Paid: %s (%s each)", Format.Money(-e.money), Format.Money(-e.money / e.n)) end
-		if e.money > 0 then add("Received: %s, after the AH cut", Format.Money(e.money)) end
-		if e.kind == "learn" then
-			add("Learning cost: %s", Format.Money(e.cash))
-		elseif e.kind == "craft" then
-			add("Reagents cost: %s in cash, worth %s", Format.Money(e.cash), Format.Money(e.value))
-		elseif e.kind == "farm" then
-			add("Worth: %s on the AH that day", Format.Money(e.value))
-		end
-		if row.cashProfit then
-			add("Cost: %s in cash, worth %s", Format.Money(e.cash), Format.Money(e.value))
-			add("Cash profit: %s", Format.Money(row.cashProfit))
-			add("Craft profit: %s", Format.Money(row.craftProfit))
-			for src, n in pairs(e.from or {}) do add("  %d %s", n, SOURCE_TEXT[src] or src) end
-			for spell, part in pairs(e.spells or {}) do
-				local recipe = Recipes.Get(spell)
-				add("  %d crafted with the %s recipe", part.n,
-					recipe and LedgerView.ItemName(recipe.item) or ("recipe " .. spell))
-			end
-		end
-		if e.est then add("Partly costed at the AH price: items from before Profiteer was recording.") end
 	else
-		add("Sold: %d for %s", row.sold, Format.Money(row.revenue))
-		add("Cash profit: %s", Format.Money(row.cashProfit))
-		add("Craft profit: %s", Format.Money(row.craftProfit))
-		if row.bought > 0 then add("Bought: %d for %s", row.bought, Format.Money(row.spent)) end
-		if row.farmed > 0 then add("Farmed: %d", row.farmed) end
-		if row.crafted > 0 then add("Crafted: %d", row.crafted) end
-		if row.returned > 0 then add("Auctions returned unsold: %d", row.returned) end
-		add("Holding now: %d", Ledger.Held(row.item))
+		sheet:Row("Learned for", "-", { tone = "muted", note = "not recorded" })
 	end
-	return lines
+	sheet:Header("Sales")
+	profitRow(sheet, "Cash profit", row.cashProfit, not row.learn)
+	profitRow(sheet, "Craft profit", row.craftProfit)
+	sheet:Row("Sold", row.sold .. " for " .. money(row.revenue))
+	sheet:Row("Crafted", row.crafts .. (row.crafts == 1 and " time" or " times"), { note = row.made .. " made" })
+	return sheet
+end
+
+-- The details panel for a picked item row (By item).
+local function itemDetails(row)
+	local sheet = Sheet.New(row.name, row.quality)
+	sheet:Header("Sales")
+	profitRow(sheet, "Cash profit", row.cashProfit, true)
+	profitRow(sheet, "Craft profit", row.craftProfit)
+	sheet:Row("Sold", row.sold .. " for " .. money(row.revenue))
+	sheet:Header("Got")
+	if row.bought > 0 then sheet:Row("Bought", row.bought .. " for " .. money(row.spent)) end
+	if row.farmed > 0 then sheet:Row("Farmed", tostring(row.farmed)) end
+	if row.crafted > 0 then sheet:Row("Crafted", tostring(row.crafted)) end
+	if row.returned > 0 then sheet:Row("Unsold auctions", tostring(row.returned)) end
+	sheet:Row("Holding now", tostring(Ledger.Held(row.item)))
+	return sheet
+end
+
+-- The details panel for a picked transaction.
+local function eventDetails(row)
+	local e = row.event
+	local sheet = Sheet.New(row.name, row.quality)
+	sheet:Subtitle(string.format("%s · %s · %s", row.what, date("%d %b %Y %H:%M", e.t), row.who))
+	sheet:Header(row.what)
+	sheet:Row("Quantity", tostring(e.n))
+	if e.money < 0 then
+		sheet:Row("Paid", money(-e.money), { tone = "bad", note = money(-e.money / e.n) .. " each" })
+	elseif e.money > 0 then
+		sheet:Row("Received", money(e.money), { tone = "good", note = e.kind == "sell_ah" and "after cut" or nil })
+	end
+	if e.kind == "learn" then
+		sheet:Row("Cost", money(e.cash), { note = e.src == "trainer" and "trainer" or "recipe item" })
+	elseif e.kind == "craft" then
+		sheet:Row("Reagents", money(e.cash), { note = "worth " .. money(e.value) })
+	elseif e.kind == "farm" then
+		sheet:Row("Worth", money(e.value), { note = "that day" })
+	end
+	if row.cashProfit then
+		sheet:Header("Profit")
+		profitRow(sheet, "Cash profit", row.cashProfit, true)
+		profitRow(sheet, "Craft profit", row.craftProfit)
+		sheet:Row("Cost", money(e.cash), { note = "worth " .. money(e.value) })
+		sheet:Header("Came from")
+		for src, n in pairs(e.from or {}) do sheet:Row(SOURCE_TEXT[src] or src, tostring(n)) end
+		for spell, part in pairs(e.spells or {}) do
+			local recipe = Recipes.Get(spell)
+			sheet:Row("Recipe", recipe and LedgerView.ItemName(recipe.item) or tostring(spell),
+				{ note = part.n .. " crafted" })
+		end
+	end
+	if e.est then sheet:Note("Partly costed at the AH price: items from before recording", "muted") end
+	return sheet
+end
+
+-- The details panel for a picked row, as a Sheet.
+function LedgerView.Details(row)
+	if row.spell then return recipeDetails(row) end
+	if row.event then return eventDetails(row) end
+	return itemDetails(row)
 end

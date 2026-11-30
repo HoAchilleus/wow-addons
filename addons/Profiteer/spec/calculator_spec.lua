@@ -37,7 +37,7 @@ describe("Profiteer", function()
 	local ns, Recipes, Calculator
 
 	before_each(function()
-		ns = loadAddon("Profiteer", { "Recipes.lua", "Calculator.lua" })
+		ns = loadAddon("Profiteer", { "Model/Recipes.lua", "Model/Calculator.lua" })
 		ns.Data = data()
 		Recipes, Calculator = ns.Recipes, ns.Calculator
 	end)

@@ -1,14 +1,16 @@
 -- The saved variables (ProfiteerDB) and where each kind of data lives in it.
 --
 -- ProfiteerDB = {
---   version = 1,
---   settings = { historyDays = 365, minimap = true, minimapAngle = 200 },
+--   version = 2,
+--   settings = { historyDays = 365, minimap = true, minimapAngle = 200,
+--                browser = { what the window showed, and where; see UI/Browser.lua } },
 --   vendor = { [item] = { price = unit price, limited = bool, time = when seen } },
 --   recipes = { [spell] = { seen = { [how] = day }, learn = skill, cost = trainer cost,
 --                           yield = { min, max } } },
---   characters = { ["Name-Realm"] = { known = { [spell] = true } } },
+--   characters = { ["Name-<server>"] = { known = { [spell] = true }, money = copper } },
 --   realms = { [auction house] = { history = { [item] = { [day] = "low:high:available" } } } },
---   ledger = { lots = ..., events = ..., names = ... },   see Ledger.lua
+--   ledger = { lots = ..., events = ..., names = ... },   see Model/Ledger.lua
+--   gold = { [day] = copper on all your characters },
 -- }
 local _, ns = ...
 
@@ -76,6 +78,11 @@ end
 
 function Store.DB() return ProfiteerDB end
 function Store.Setting(key) return ProfiteerDB.settings[key] end
+
+-- The profit browser's saved state (what it showed and where it was).
+function Store.BrowserSettings()
+	return sub(ProfiteerDB.settings, "browser")
+end
 
 -- The server ID in the player's GUID ("Player-<server>-<id>"). Forever's
 -- GetRealmName() returns "", but this is always there.
@@ -145,3 +152,5 @@ function Store.Recipe(spell)
 	sub(recipe, "seen")
 	return recipe
 end
+
+ns.Events.OnLoad(Store.Init)

@@ -84,9 +84,9 @@ describe("Profiteer browser", function()
 		ns.Seen.Mark(ELIXIR, "trainer", TODAY)
 		slash("")
 		parts = ns.Browser._Parts()
-		assert.matches("Pick a recipe", parts.details:GetText())
+		assert.matches("Pick a recipe", parts.details:Text())
 		parts.rows[1]:_Click()
-		assert.matches("Cost: 54c", parts.details:GetText())
+		assert.matches("Cost: 54c", parts.details:Text())
 		assert.is_true(parts.rows[1].selected:IsShown())
 	end)
 
@@ -208,7 +208,7 @@ describe("Profiteer browser", function()
 		assert.are.equal(0, visibleRows())
 		ProfiteerDB.characters["Crafter-5106"] = { known = { [ELIXIR] = true } }
 		ns.Seen.Mark(ELIXIR, "profession", TODAY)
-		ns.Core.Sync()
+		ns.Sync.Run()
 		assert.are.equal(1, visibleRows())
 	end)
 
@@ -254,14 +254,21 @@ describe("Profiteer browser", function()
 					parts.rows[i]:_Click()
 				end
 			end
-			assert.matches("Cash profit: 1s", parts.details:GetText())
-			assert.matches("4 farmed", parts.details:GetText())
+			local text = parts.details:Text()
+			assert.matches("\nCash profit: 1s\n", text)
+			assert.matches("\nCraft profit: 20c\n", text)
+			assert.matches("%[Came from%]\nfarmed: 4", text)
 		end)
 
-		it("sums the period in the details panel", function()
-			assert.matches("Last 7 days\nSold: 2s 90c in 2 sales", parts.details:GetText())
+		it("sums the period in the details panel, cash profit first", function()
+			local text = parts.details:Text()
+			assert.matches("^Last 7 days\n2 sales · 0 crafts\n%[Profit%]\nCash profit: 1s 40c\n", text)
+			assert.matches("\nSold for: 2s 90c\n", text)
+			local headline = parts.details.sheet.lines[2]
+			assert.are.same({ "good", true }, { headline.tone, headline.big })
 			parts.buttons.period:_MenuItems()[4].choose()
-			assert.matches("All time\nSold: 2s 95c in 3 sales", parts.details:GetText())
+			assert.matches("^All time\n3 sales", parts.details:Text())
+			assert.matches("\nSold for: 2s 95c\n", parts.details:Text())
 		end)
 
 		it("totals by item", function()
@@ -307,17 +314,54 @@ describe("Profiteer browser", function()
 			assert.matches("2s 80c", cell(1, 7))
 			assert.matches("%-1s 20c", cell(1, 9))
 			parts.rows[1]:_Click()
-			local text = parts.details:GetText()
-			assert.matches("Learned for 4s, from a trainer", text)
-			assert.matches("Not paid back yet: 1s 20c to go", text)
-			assert.matches("about 1 more sold at the same profit", text)
+			local text = parts.details:Text()
+			assert.matches("\nNet: %-1s 20c %(not paid back yet%)\n", text)
+			assert.matches("\nLearned for: 4s %(trainer%)\n", text)
+			assert.matches("\nTo pay back: ~1 more sale\n", text)
 		end)
 
 		it("sums up all time and the gold on your characters", function()
 			ProfiteerDB.characters["Crafter-5106"] = { known = {}, money = 1500000 }
 			ns.Browser.Refresh()
-			assert.matches("All time: cash profit", parts.details:GetText())
-			assert.matches("Gold on your 1 character: 150g", parts.details:GetText())
+			assert.matches("%[All time%]\nCash profit: 1s 25c\n", parts.details:Text())
+			assert.matches("\nGold: 150g %(1 character%)", parts.details:Text())
+		end)
+
+		it("remembers the tab, view and filters, and where the window was", function()
+			parts.buttons.view:_MenuItems()[2].choose()
+			parts.buttons.soldOnly:_Click()
+			parts.frame:ClearAllPoints()
+			parts.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 120, -80)
+			parts.frame:_RunScript("OnDragStop")
+			local saved = ProfiteerDB.settings.browser
+			assert.are.same({ "ledger", "items", true }, { saved.tab, saved.view, saved.soldOnly })
+			assert.are.same({ "TOPLEFT", "TOPLEFT", 120, -80 }, saved.position)
+
+			-- Next session: a fresh addon with the same saved variables.
+			local db = ProfiteerDB
+			wow.reset({ time = function(t) return t and os.time(t) or NOW end, date = os.date,
+				GetRealmName = function() return "" end, UnitName = function() return "Crafter" end,
+				UnitGUID = function() return "Player-5106-0A1B2C3D" end,
+				UnitFactionGroup = function() return "Horde" end })
+			wow.track("ProfiteerDB", "SLASH_PROFITEER1", "SLASH_PROFITEER2", "ProfiteerBrowser",
+				"Profiteer_OnAddonCompartmentClick")
+			_G.ProfiteerDB = db
+			ns = loadAddon("Profiteer")
+			wow.fire("ADDON_LOADED", "Profiteer")
+			slash("")
+			parts = ns.Browser._Parts()
+			assert.are.same({ "ledger", "items", true }, { ns.Browser.state.tab, ns.Browser.state.view,
+				ns.Browser.state.soldOnly })
+			assert.are.same({ "TOPLEFT", UIParent, "TOPLEFT", 120, -80 }, { parts.frame:GetPoint(1) })
+			assert.are.equal("By item", parts.buttons.view:GetText())
+		end)
+
+		it("closes with its close button, even in combat", function()
+			wow.inCombat = true
+			_G.HideUIPanel = function() error("HideUIPanel is blocked for addons in combat") end
+			wow.track("HideUIPanel")
+			parts.close:_Click()
+			assert.is_false(parts.frame:IsShown())
 		end)
 
 		it("puts the recipe columns back on the Crafts tab", function()

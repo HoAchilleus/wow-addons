@@ -31,7 +31,7 @@ describe("Profiteer list", function()
 		}
 		ns = loadAddon("Profiteer")
 		wow.fire("ADDON_LOADED", "Profiteer")
-		List = ns.List
+		List = ns.RecipeList
 		calc = ns.Prices.NewCalculator({ reagentRecipes = "all" })
 	end)
 
@@ -129,55 +129,61 @@ describe("Profiteer list", function()
 		local function details(spell)
 			local rows = List.Rows(calc, { scope = "all", search = ns.Recipes.Item(ns.Recipes.Get(spell).item).name })
 			for _, row in ipairs(rows) do
-				if row.recipe.spell == spell then return table.concat(List.Details(row), "\n") end
+				if row.recipe.spell == spell then return table.concat(List.Details(row):Text(), "\n") end
 			end
 		end
 
-		it("breaks down reagents, sale and profit", function()
+		it("sets out the profit, sale, cost and reagents", function()
 			local text = details(ELIXIR)
-			assert.matches("2 x Earthroot: 40c %(AH%)", text)
-			assert.matches("1 x Empty Vial: 4c %(vendor%)", text)
-			assert.matches("Cost: 54c", text)
-			assert.matches("Sells: 1s 90c on the AH after the cut", text)
-			assert.matches("Profit: 1s 36c %(252%%%)", text)
+			assert.matches("^Minor Troll's Blood Elixir\nAlchemy · makes 1\n%[Profit%]\n", text)
+			assert.matches("\nProfit: 1s 36c %(252%%%)\n", text)
+			assert.matches("\nSells for: 1s 90c %(AH after cut%)\n", text)
+			assert.matches("\nCost: 54c\n", text)
+			assert.matches("\n2x Earthroot: 40c %(AH%)\n", text)
+			assert.matches("\n1x Empty Vial: 4c %(vendor%)\n", text)
 			assert.matches("Not seen in the game yet", text)
+		end)
+
+		it("highlights the numbers: the profit is a headline, coloured by sign", function()
+			local rows = List.Rows(calc, { scope = "all", search = "Minor Troll's Blood" })
+			local profit = List.Details(rows[1]).lines[2]
+			assert.are.same({ "Profit", "1s 36c", "good", true }, { profit.label, profit.value, profit.tone, profit.big })
 		end)
 
 		it("says who knows a recipe", function()
 			know(ELIXIR)
 			know(ELIXIR, "Alt-5106")
-			assert.matches("Known by Alt, Crafter", details(ELIXIR))
+			assert.matches("\nKnown by: Alt, Crafter", details(ELIXIR))
 		end)
 
-		it("prices learning from the recipe item, with the payback", function()
-			local text = details(WIZARD_OIL)
-			assert.matches("Learn: Formula: Minor Wizard Oil on the AH, 5s", text)
+		it("prices learning from the recipe item", function()
+			assert.matches("\nLearn: 5s %(Formula: Minor Wizard Oil · AH%)", details(WIZARD_OIL))
 		end)
 
 		it("judges reagent prices against their normal price", function()
 			local history = ns.Store.History()
 			history[2449] = {}
 			for d = 1, 7 do history[2449][TODAY - d] = "25:25:" end   -- normally 25c; 20c now
-			assert.matches("2 x Earthroot: 40c %(AH, cheap %-20%%%)", details(ELIXIR))
+			assert.matches("2x Earthroot: 40c %(AH · cheap %-20%%%)", details(ELIXIR))
 			for d = 1, 7 do history[2449][TODAY - d] = "15:15:" end
-			assert.matches("2 x Earthroot: 40c %(AH, dear %+33%%%)", details(ELIXIR))
+			assert.matches("2x Earthroot: 40c %(AH · dear %+33%%%)", details(ELIXIR))
 		end)
 
 		it("gives a cooldown and who shares it", function()
-			local text = details(17187)   -- Transmute: Arcanite
-			assert.matches("Cooldown: 1d 23h, shared with all Transmute %- Alchemy", text)
-			assert.are.equal("Cooldown: 1h", details(11479):match("Cooldown: [^\n]*"))   -- Gold Bar
+			assert.matches("\nCooldown: 1d 23h %(shared: Transmute%)", details(17187))   -- Transmute: Arcanite
+			assert.are.equal("Cooldown: 1h", details(11479):match("Cooldown: [^\n]*"))      -- Gold Bar
 		end)
 
 		it("says where a recipe must be crafted", function()
-			assert.matches("Crafted at: Forge", details(2657))   -- Copper Bar
-			assert.is_nil(details(ELIXIR):match("Crafted at"))
+			assert.matches("^Copper Bar\nMining · makes 1 · Forge\n", details(2657))
 		end)
 
-		it("prices learning at a trainer", function()
+		it("prices learning at a trainer, and how soon it pays back", function()
 			ns.Store.Recipe(ELIXIR).cost = 100
 			ns.Store.Recipe(ELIXIR).learn = 15
-			assert.matches("Learn: trainer, skill 15, 1s %(pays back in 1 crafts%)", details(ELIXIR))
+			local text = details(ELIXIR)
+			assert.matches("\nLearn: 1s %(trainer · skill 15%)", text)
+			assert.matches("\nPays back: 1 craft", text)
 		end)
 	end)
 end)

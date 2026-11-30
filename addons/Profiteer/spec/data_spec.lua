@@ -5,7 +5,7 @@ describe("Profiteer data", function()
 	local ns
 
 	setup(function()
-		ns = loadAddon("Profiteer", { "Data/Recipes.lua", "Data/Items.lua", "Recipes.lua", "Calculator.lua" })
+		ns = loadAddon("Profiteer", { "Data/Recipes.lua", "Data/Items.lua", "Model/Recipes.lua", "Model/Calculator.lua" })
 	end)
 
 	it("comes from a real build", function()

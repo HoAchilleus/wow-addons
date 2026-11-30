@@ -1,20 +1,21 @@
--- What the profit browser shows: the rows (filtered and sorted) and the text
--- for a selected recipe. No frames here, so it's tested without a UI.
+-- What the browser's Crafts and Cooldowns tabs show: the recipe rows
+-- (filtered and sorted) and the details of a picked recipe. No frames here,
+-- so it's tested without a UI.
 local _, ns = ...
 
-local List = {}
-ns.List = List
+local RecipeList = {}
+ns.RecipeList = RecipeList
 
-local Recipes, Seen, History, Store, Prices, Format, AuctionatorSource =
-	ns.Recipes, ns.Seen, ns.History, ns.Store, ns.Prices, ns.Format, ns.AuctionatorSource
+local Recipes, Seen, History, Store, Prices, Format, Sheet, AuctionatorSource =
+	ns.Recipes, ns.Seen, ns.History, ns.Store, ns.Prices, ns.Format, ns.Sheet, ns.AuctionatorSource
 
-List.SALES_SPAN = 14    -- days the "listed" figure covers
-List.NORMAL_SPAN = 7    -- days the normal price is taken over
-List.CHEAP = 0.9        -- under 90% of normal is cheap
-List.DEAR = 1.1         -- over 110% of normal is dear
+RecipeList.SALES_SPAN = 14    -- days the "listed" figure covers
+RecipeList.NORMAL_SPAN = 7    -- days the normal price is taken over
+RecipeList.CHEAP = 0.9        -- under 90% of normal is cheap
+RecipeList.DEAR = 1.1         -- over 110% of normal is dear
 
 -- Characters that know a recipe, as names without the server.
-function List.KnownBy(spell)
+function RecipeList.KnownBy(spell)
 	local names = {}
 	for key, char in pairs(ProfiteerDB.characters) do
 		if char.known and char.known[spell] then names[#names + 1] = (key:gsub("%-[^%-]*$", "")) end
@@ -41,7 +42,7 @@ end
 --   profitableOnly hide recipes without a profit above zero
 --   cooldowns      true: only recipes with a cooldown; false: only those
 --                  without; nil: both
-function List.Rows(calc, opts)
+function RecipeList.Rows(calc, opts)
 	opts = opts or {}
 	local search = opts.search and opts.search ~= "" and opts.search:lower() or nil
 	local history, today = Store.History(), Store.Today()
@@ -56,7 +57,7 @@ function List.Rows(calc, opts)
 			and (not search or name:lower():find(search, 1, true)) then
 			local result = calc:Evaluate(recipe)
 			if not opts.profitableOnly or (result.profit and result.profit > 0) then
-				local sales = History.Stats(history, recipe.item, today, List.SALES_SPAN)
+				local sales = History.Stats(history, recipe.item, today, RecipeList.SALES_SPAN)
 				local known = Seen.KnownByAnyone(recipe.spell)
 				local learn = nil
 				if not known then learn = Prices.LearnCost(recipe) end
@@ -87,8 +88,6 @@ function List.Rows(calc, opts)
 	return rows
 end
 
-List.SORTS = { "name", "profession", "profit", "margin", "cost", "learn", "station", "days", "cooldown", "shared" }
-
 -- Sorts rows by `key`; numbers biggest first unless `ascending`, text A-Z
 -- unless `ascending` is false. Rows without a value go last either way.
 -- Something to order rows by when the sort key ties: the recipe, the
@@ -97,7 +96,7 @@ local function tiebreak(row)
 	return row.recipe and row.recipe.spell or row.event and row.event.t or row.item or 0
 end
 
-function List.Sort(rows, key, ascending)
+function RecipeList.Sort(rows, key, ascending)
 	local text = key == "name" or key == "profession" or key == "what" or key == "who"
 		or key == "shared" or key == "station"
 	if ascending == nil then ascending = text end
@@ -115,86 +114,110 @@ function List.Sort(rows, key, ascending)
 	return rows
 end
 
+-- Today's price against the normal one: ("cheap -20%", "good"), ("dear +15%",
+-- "bad"), or nil when it's about normal or unknown.
 local function verdict(price, normal)
-	if not (price and normal and normal > 0) then return "" end
+	if not (price and normal and normal > 0) then return nil end
 	local ratio = price / normal
-	if ratio < List.CHEAP then return string.format(", cheap -%d%%", math.floor((1 - ratio) * 100 + 0.5)) end
-	if ratio > List.DEAR then return string.format(", dear +%d%%", math.floor((ratio - 1) * 100 + 0.5)) end
-	return ""
+	if ratio < RecipeList.CHEAP then
+		return string.format("cheap -%d%%", math.floor((1 - ratio) * 100 + 0.5)), "good"
+	end
+	if ratio > RecipeList.DEAR then
+		return string.format("dear +%d%%", math.floor((ratio - 1) * 100 + 0.5)), "bad"
+	end
+	return nil
 end
 
 local SOURCE_TEXT = { auction = "AH", vendor = "vendor", craft = "crafted" }
 
--- Lines of text describing a row, for the details panel.
-function List.Details(row)
+local function joined(parts, separator)
+	local out = {}
+	for _, part in ipairs(parts) do
+		if part and part ~= "" then out[#out + 1] = part end
+	end
+	return table.concat(out, separator or " · ")
+end
+
+-- The details panel for a recipe row, as a Sheet.
+function RecipeList.Details(row)
 	local recipe, result = row.recipe, row.result
 	local history, today = Store.History(), Store.Today()
-	local lines = {}
-	local function add(fmt, ...) lines[#lines + 1] = string.format(fmt, ...) end
+	local count = result.count == math.floor(result.count) and tostring(result.count)
+		or string.format("%.1f", result.count)
+	local sheet = Sheet.New(row.name, row.quality)
+	sheet:Subtitle(joined({ row.profession, "makes " .. count, row.station }))
 
-	add("%s", row.name)
-	add("%s, makes %s", row.profession, result.count == math.floor(result.count) and tostring(result.count)
-		or string.format("%.1f", result.count))
-	if row.station then add("Crafted at: %s", row.station) end
-	if row.cooldown then
-		add("Cooldown: %s%s", Format.Duration(row.cooldown),
-			row.cooldownGroup and (", shared with all " .. row.cooldownGroup) or "")
-	end
-
-	local knownBy = List.KnownBy(recipe.spell)
-	if #knownBy > 0 then
-		add("Known by %s", table.concat(knownBy, ", "))
+	sheet:Header("Profit")
+	if result.profit then
+		sheet:Row("Profit", Format.Money(result.profit), { tone = Sheet.Tone(result.profit), big = true,
+			note = Format.Percent(result.margin) })
 	else
-		local stored = ProfiteerDB.recipes[recipe.spell]
-		local learnCost, from = Prices.LearnCost(recipe)
-		local how = stored and stored.learn and ("trainer, skill " .. stored.learn) or nil
-		local taughtBy = Recipes.TaughtBy(recipe.spell)
-		local teacher = taughtBy and Recipes.Item(taughtBy)
-		if learnCost then
-			local where = from == "trainer" and (how or "trainer") or
-				((teacher and teacher.name or "recipe") .. (from == "auction" and " on the AH" or " from a vendor"))
-			local payback = row.profit and row.profit > 0 and math.ceil(learnCost / row.profit)
-			add("Learn: %s, %s%s", where, Format.Money(learnCost),
-				payback and string.format(" (pays back in %d crafts)", payback) or "")
-		elseif teacher then
-			add("Learn: %s (no price seen)", teacher.name)
-		elseif how then
-			add("Learn: %s", how)
-		end
-		if not row.seen then add("Not seen in the game yet: it may not be obtainable.") end
+		sheet:Row("Profit", "-", { tone = "muted", big = true, note = "missing prices" })
 	end
+	local item = Recipes.Item(recipe.item)
+	if result.sellTo == "auction" then
+		local note, tone = verdict(AuctionatorSource.Price(recipe.item),
+			History.Normal(history, recipe.item, today, RecipeList.NORMAL_SPAN))
+		sheet:Row("Sells for", Format.Money(result.value), { note = joined({ "AH after cut", note }), noteTone = tone })
+	elseif result.sellTo == "vendor" then
+		sheet:Row("Sells for", Format.Money(result.value),
+			{ note = joined({ "vendor", item and item.bindOnPickup and "binds on pickup" }) })
+	else
+		sheet:Row("Sells for", "-", { tone = "muted", note = "no price" })
+	end
+	sheet:Row("Cost", result.cost and Format.Money(result.cost) or "-")
 
-	add("Reagents:")
+	sheet:Header("Reagents")
 	for _, line in ipairs(result.reagents) do
-		local item = Recipes.Item(line.item)
-		local name = item and item.name or ("item " .. line.item)
+		local reagent = Recipes.Item(line.item)
+		local label = line.count .. "x " .. (reagent and reagent.name or ("item " .. line.item))
 		if line.unit then
-			local note = SOURCE_TEXT[line.source] or line.source
+			local note, tone
 			if line.source == "auction" then
-				note = note .. verdict(line.unit, History.Normal(history, line.item, today, List.NORMAL_SPAN))
+				note, tone = verdict(line.unit, History.Normal(history, line.item, today, RecipeList.NORMAL_SPAN))
 			end
-			add("  %d x %s: %s (%s)", line.count, name, Format.Money(line.total), note)
+			sheet:Row(label, Format.Money(line.total),
+				{ note = joined({ SOURCE_TEXT[line.source] or line.source, note }), noteTone = tone })
 		else
-			add("  %d x %s: no price", line.count, name)
+			sheet:Row(label, "-", { tone = "bad", note = "no price" })
 		end
 	end
-	add("Cost: %s", Format.Money(result.cost))
 
 	if result.sellTo == "auction" then
-		local normal = History.Normal(history, recipe.item, today, List.NORMAL_SPAN)
-		local price = AuctionatorSource.Price(recipe.item)
-		add("Sells: %s on the AH after the cut%s", Format.Money(result.value), verdict(price, normal))
-		if normal then add("  normal price %s each", Format.Money(normal)) end
-		add("  listed %d of the last %d days%s", row.days, List.SALES_SPAN,
-			row.available and string.format(", about %d up", math.floor(row.available + 0.5)) or "")
-	elseif result.sellTo == "vendor" then
-		add("Sells: %s to a vendor%s", Format.Money(result.value),
-			Recipes.Item(recipe.item) and Recipes.Item(recipe.item).bindOnPickup and " (binds on pickup)" or "")
+		sheet:Header("Market")
+		local normal = History.Normal(history, recipe.item, today, RecipeList.NORMAL_SPAN)
+		sheet:Row("Normal price", normal and Format.Money(normal) or "-", { note = "each, 7-day median" })
+		sheet:Row("Listed", row.days .. "/" .. RecipeList.SALES_SPAN .. " days",
+			{ note = row.available and string.format("~%d up", math.floor(row.available + 0.5)) or nil })
+	end
+
+	sheet:Header("Recipe")
+	if row.cooldown then
+		sheet:Row("Cooldown", Format.Duration(row.cooldown),
+			{ note = row.cooldownGroup and ("shared: " .. row.shared) or nil, noteTone = "gold" })
+	end
+	local knownBy = RecipeList.KnownBy(recipe.spell)
+	if #knownBy > 0 then
+		sheet:Row("Known by", table.concat(knownBy, ", "), { tone = "good" })
+		return sheet
+	end
+	local stored = ProfiteerDB.recipes[recipe.spell]
+	local learnCost, from = Prices.LearnCost(recipe)
+	local taughtBy = Recipes.TaughtBy(recipe.spell)
+	local teacher = taughtBy and Recipes.Item(taughtBy)
+	local skill = stored and stored.learn and ("skill " .. stored.learn) or nil
+	if learnCost then
+		local where = from == "trainer" and "trainer"
+			or joined({ teacher and teacher.name, from == "auction" and "AH" or "vendor" })
+		sheet:Row("Learn", Format.Money(learnCost), { tone = "gold", note = joined({ where, skill }) })
+		if row.profit and row.profit > 0 then
+			local crafts = math.ceil(learnCost / row.profit)
+			sheet:Row("Pays back", crafts .. (crafts == 1 and " craft" or " crafts"))
+		end
 	else
-		add("Sells: no price")
+		sheet:Row("Learn", "-", { tone = "muted",
+			note = joined({ teacher and teacher.name or "trainer", skill, "no price seen" }) })
 	end
-	if result.profit then
-		add("Profit: %s (%s)", Format.Money(result.profit), Format.Percent(result.margin))
-	end
-	return lines
+	if not row.seen then sheet:Note("Not seen in the game yet: may not be obtainable", "bad") end
+	return sheet
 end

@@ -123,6 +123,29 @@ the game's tables, obtainable or not, so being listed there doesn't count. Openi
 records which recipes they know and how many items each craft makes, and
 trainers tell Profiteer the skill needed to learn each recipe.
 
+The window remembers where you dragged it and what it was showing (tab,
+filters, view and sort) between sessions. Close it with its close button,
+Escape, `/pf` or the £ button, in or out of combat.
+
+## Code layout
+
+Files load in this order (see `Profiteer.toc`); each folder only uses the
+ones above it.
+
+| Folder   | What's in it |
+| -------- | ------------ |
+| `Data/`  | The generated recipe and item data (`tools/recipes.py`). |
+| `Core/`  | `Events`: the event bus every module wires itself to (an error in one listener doesn't stop the rest). `Store`: the saved variables and their upgrades. `Format`: money, durations, colours. |
+| `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content). |
+| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history). |
+| `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger). |
+| `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Browser` (the window), `MinimapButton`, `Commands` (`/pf`). |
+
+Modules announce changes on the bus (`PROFITEER_PRICES_UPDATED`,
+`PROFITEER_LEDGER_UPDATED`) rather than calling the window, which listens and
+redraws. Everything but `UI/` is tested without frames; `UI/` against the
+shared WoW mock in `spec/helpers/wow.lua`.
+
 ## Recipe data
 
 The game only tells addons about recipes the current character knows, so

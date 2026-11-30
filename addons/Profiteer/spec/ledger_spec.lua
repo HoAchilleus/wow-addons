@@ -12,7 +12,7 @@ describe("Ledger", function()
 	}
 
 	before_each(function()
-		local ns = loadAddon("Profiteer", { "Ledger.lua" })
+		local ns = loadAddon("Profiteer", { "Model/Ledger.lua" })
 		_G.ProfiteerDB = {}
 		Ledger = ns.Ledger
 		prices = { [THORIUM] = 1000, [CRYSTAL] = 50000, [ARCANITE] = 80000 }

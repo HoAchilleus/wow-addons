@@ -52,3 +52,13 @@ function Vendor.Buy(prices, item)
 	local info = ns.Recipes.Item(item)
 	return info and info.vendorBuy
 end
+
+-- Opening a merchant: learn its prices, and note recipes whose recipe item
+-- it sells as real.
+local function onMerchant()
+	local items = Vendor.ScanMerchant(ProfiteerDB.vendor, time())
+	local day = ns.Store.Today()
+	for _, item in ipairs(items) do ns.Seen.MarkRecipeItem(item, "vendor", day) end
+end
+ns.Events.On("MERCHANT_SHOW", onMerchant)
+ns.Events.On("MERCHANT_UPDATE", onMerchant)

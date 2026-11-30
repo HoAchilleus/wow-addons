@@ -33,3 +33,17 @@ function Format.Percent(ratio)
 	if ratio == nil then return "?" end
 	return string.format("%d%%", math.floor(ratio * 100 + 0.5))
 end
+
+-- Colours, as hex for |cff...|r codes.
+Format.QUALITY_COLORS = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000" }
+Format.TONE_COLORS = { good = "33dd33", bad = "ee4444", gold = "ffd100", muted = "808080" }
+
+function Format.Color(hex, text)
+	return "|cff" .. hex .. text .. "|r"
+end
+
+-- Text in a tone's colour ("good", "bad", "gold", "muted"), or unchanged.
+function Format.Tone(tone, text)
+	local hex = tone and Format.TONE_COLORS[tone]
+	return hex and Format.Color(hex, text) or text
+end

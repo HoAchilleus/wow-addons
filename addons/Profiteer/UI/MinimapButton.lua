@@ -95,3 +95,5 @@ function MinimapButton.Toggle()
 end
 
 function MinimapButton.Button() return button end
+
+ns.Events.On("PLAYER_LOGIN", MinimapButton.Update)

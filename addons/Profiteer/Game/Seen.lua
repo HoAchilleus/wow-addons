@@ -119,3 +119,30 @@ function Seen.KnownByAnyone(spell)
 	end
 	return false
 end
+
+-- Notes the recipe a recipe item teaches as seen `how`. Returns true if new.
+function Seen.MarkRecipeItem(item, how, day)
+	local recipe = Recipes.ByRecipeItem(item)
+	return recipe ~= nil and Seen.Mark(recipe.spell, how, day)
+end
+
+-- Profession windows fire several updates in a row, and which recipes are
+-- learned only arrives with a later one, so read once the updates stop: each
+-- update starts a short wait, and only the last wait reads.
+local PROFESSION_SETTLE = 0.3   -- seconds
+local professionUpdates = 0
+local function onProfession()
+	professionUpdates = professionUpdates + 1
+	local update = professionUpdates
+	C_Timer.After(PROFESSION_SETTLE, function()
+		if update == professionUpdates then Seen.ScanProfession(Store.Today()) end
+	end)
+end
+for _, event in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
+	"NEW_RECIPE_LEARNED" }) do
+	ns.Events.On(event, onProfession)
+end
+
+local function onTrainer() Seen.ScanTrainer(Store.Today()) end
+ns.Events.On("TRAINER_SHOW", onTrainer)
+ns.Events.On("TRAINER_UPDATE", onTrainer)
