@@ -8,6 +8,7 @@
 --       vendorSell = function(item) end,    -- what a vendor pays for one, or nil
 --       bindOnPickup = function(item) end,  -- true if it can't be sold on the AH
 --       canCraft   = function(recipe) end,  -- optional: limit crafting reagents
+--       yield      = function(recipe) end,  -- optional: items per craft (default recipe.count)
 --       craftReagents = true,               -- price reagents at their craft cost if cheaper
 --       ahCut = 0.05,
 --   })
@@ -32,6 +33,7 @@ function Calculator.New(opts)
 	calc.vendorSell = opts.vendorSell or none
 	calc.bindOnPickup = opts.bindOnPickup or none
 	calc.canCraft = opts.canCraft or function() return true end
+	calc.yield = opts.yield or function(recipe) return recipe.count end
 	calc.craftReagents = opts.craftReagents ~= false
 	calc.ahCut = opts.ahCut or DEFAULT_AH_CUT
 	calc.memo = {}        -- item -> { cost, source, recipe } or false
@@ -63,7 +65,7 @@ function Calc:UnitCost(item)
 		for _, recipe in ipairs(self.recipes.ByItem(item)) do
 			if self.canCraft(recipe) then
 				local cost = self:CraftCost(recipe)
-				consider(cost and cost / recipe.count, "craft", recipe)
+				consider(cost and cost / self.yield(recipe), "craft", recipe)
 			end
 		end
 	end
@@ -120,13 +122,14 @@ function Calc:Evaluate(recipe)
 	result.cost = not missing and cost or nil
 	result.missing = missing
 
-	local item = recipe.item
+	local item, count = recipe.item, self.yield(recipe)
+	result.count = count
 	if not self.bindOnPickup(item) then
 		local price = self.auction(item)
-		result.auctionValue = price and price * recipe.count * (1 - self.ahCut)
+		result.auctionValue = price and price * count * (1 - self.ahCut)
 	end
 	local sell = self.vendorSell(item)
-	result.vendorValue = sell and sell * recipe.count
+	result.vendorValue = sell and sell * count
 	if result.auctionValue and (not result.vendorValue or result.auctionValue >= result.vendorValue) then
 		result.value, result.sellTo = result.auctionValue, "auction"
 	elseif result.vendorValue then

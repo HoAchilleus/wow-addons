@@ -1,0 +1,142 @@
+-- The saved variables (ProfiteerDB) and where each kind of data lives in it.
+--
+-- ProfiteerDB = {
+--   version = 1,
+--   settings = { historyDays = 365 },
+--   vendor = { [item] = { price = unit price, limited = bool, time = when seen } },
+--   recipes = { [spell] = { seen = { [how] = day }, learn = skill, cost = trainer cost,
+--                           yield = { min, max } } },
+--   characters = { ["Name-Realm"] = { known = { [spell] = true } } },
+--   realms = { ["Realm-Faction"] = { history = { [item] = { [day] = "low:high:available" } } } },
+-- }
+local _, ns = ...
+
+local Store = {}
+ns.Store = Store
+
+Store.VERSION = 2
+Store.DEFAULTS = { historyDays = 365 }
+
+-- Days are counted from 1 January 2020 in local time, as Auctionator does, so
+-- its days and ours line up.
+local EPOCH
+
+function Store.Today()
+	EPOCH = EPOCH or time({ year = 2020, month = 1, day = 1, hour = 0 })
+	return math.floor((time() - EPOCH) / 86400)
+end
+
+local function sub(tbl, key)
+	tbl[key] = tbl[key] or {}
+	return tbl[key]
+end
+
+local function knownByAnyone(db, spell)
+	for _, char in pairs(db.characters) do
+		if char.known and char.known[spell] then return true end
+	end
+	return false
+end
+
+-- Changes to saved data between versions.
+local upgrades = {
+	-- 0.1 counted every recipe listed in a profession window as seen, but the
+	-- window lists unobtainable recipes too: keep only learned ones.
+	[2] = function(db)
+		for spell, recipe in pairs(db.recipes) do
+			if recipe.seen and recipe.seen.profession and not knownByAnyone(db, spell) then
+				recipe.seen.profession = nil
+			end
+		end
+	end,
+}
+
+function Store.Init()
+	local db = ProfiteerDB or {}
+	ProfiteerDB = db
+	local settings = sub(db, "settings")
+	for key, value in pairs(Store.DEFAULTS) do
+		if settings[key] == nil then settings[key] = value end
+	end
+	sub(db, "vendor")
+	sub(db, "recipes")
+	sub(db, "characters")
+	sub(db, "realms")
+	for version = (db.version or Store.VERSION) + 1, Store.VERSION do
+		upgrades[version](db)
+	end
+	db.version = Store.VERSION
+	return db
+end
+
+function Store.DB() return ProfiteerDB end
+function Store.Setting(key) return ProfiteerDB.settings[key] end
+
+-- The server ID in the player's GUID ("Player-<server>-<id>"). Forever's
+-- GetRealmName() returns "", but this is always there.
+local function serverID()
+	local guid = UnitGUID("player")
+	return guid and guid:match("^Player%-(%d+)%-") or "?"
+end
+
+-- Auction prices are kept per auction house. Auctionator already works out
+-- which one this is, and the history comes from it, so use its name; without
+-- Auctionator, the server and faction.
+function Store.RealmKey()
+	local realm = Auctionator and Auctionator.State and Auctionator.State.CurrentRealm
+	if type(realm) == "string" and realm ~= "" then return realm end
+	return "server " .. serverID() .. " " .. (UnitFactionGroup("player") or "?")
+end
+
+function Store.CharacterKey()
+	return (UnitName("player") or "?") .. "-" .. serverID()
+end
+
+local function merge(into, from)
+	for key, value in pairs(from) do
+		if type(value) == "table" and type(into[key]) == "table" then
+			merge(into[key], value)
+		elseif into[key] == nil then
+			into[key] = value
+		end
+	end
+end
+
+-- Version 0.1 keyed data by realm name, which Forever leaves blank, giving
+-- "-Horde" and "Name-". Moves that data under the keys used now; run once
+-- the player and Auctionator are loaded.
+function Store.MoveBlankRealmKeys()
+	local db = ProfiteerDB
+	for key, data in pairs(db.realms) do
+		if key:match("^%-") and key ~= Store.RealmKey() then
+			db.realms[Store.RealmKey()] = db.realms[Store.RealmKey()] or {}
+			merge(db.realms[Store.RealmKey()], data)
+			db.realms[key] = nil
+		end
+	end
+	local blankChar = (UnitName("player") or "?") .. "-"
+	local data = db.characters[blankChar]
+	if data and blankChar ~= Store.CharacterKey() then
+		db.characters[Store.CharacterKey()] = db.characters[Store.CharacterKey()] or {}
+		merge(db.characters[Store.CharacterKey()], data)
+		db.characters[blankChar] = nil
+	end
+end
+
+-- This realm's price history: [item] = { [day] = "low:high:available" }.
+function Store.History()
+	return sub(sub(ProfiteerDB.realms, Store.RealmKey()), "history")
+end
+
+function Store.Character()
+	local char = sub(ProfiteerDB.characters, Store.CharacterKey())
+	sub(char, "known")
+	return char
+end
+
+-- What's known about a recipe in the game (created on first use).
+function Store.Recipe(spell)
+	local recipe = sub(ProfiteerDB.recipes, spell)
+	sub(recipe, "seen")
+	return recipe
+end

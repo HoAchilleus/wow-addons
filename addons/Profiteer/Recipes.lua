@@ -60,6 +60,28 @@ function Recipes.ByItem(item)
 	return byItem[item] or {}
 end
 
+-- The recipe a recipe item (pattern, plans...) teaches, or nil.
+function Recipes.ByRecipeItem(item)
+	local spell = ns.Data and ns.Data.RecipeItems and ns.Data.RecipeItems[item]
+	return spell and Recipes.Get(spell)
+end
+
+-- Every recipe item, as a list of item IDs.
+function Recipes.RecipeItems()
+	local list = {}
+	for item in pairs(ns.Data and ns.Data.RecipeItems or {}) do list[#list + 1] = item end
+	return list
+end
+
+-- The recipe item that teaches a recipe, or nil (trainer recipes).
+function Recipes.TaughtBy(spell)
+	if not Recipes._taughtBy then
+		Recipes._taughtBy = {}
+		for item, s in pairs(ns.Data and ns.Data.RecipeItems or {}) do Recipes._taughtBy[s] = item end
+	end
+	return Recipes._taughtBy[spell]
+end
+
 function Recipes.ProfessionName(id)
 	return ns.Data and ns.Data.Professions and ns.Data.Professions[id]
 end
@@ -80,5 +102,5 @@ end
 
 -- Forgets cached lookups; for tests that swap the data.
 function Recipes.Reset()
-	cache, byItem = {}, nil
+	cache, byItem, Recipes._taughtBy = {}, nil, nil
 end

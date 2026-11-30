@@ -12,15 +12,46 @@ release workflow never uploads it. Install it with
 
 1. **Recipe database** (done): every recipe that makes an item, generated from the
    game's data tables. See below.
-2. **Prices**: auction prices come from Auctionator's scans. Vendor prices come
-   from the database (crystal vials, threads, flux and so on) and from every
-   merchant you open, which also catches reputation discounts.
+2. **Prices** (done): auction prices come from Auctionator's scans, and its
+   daily history is copied into Profiteer's own, kept for a year (Auctionator
+   keeps 21 days). Vendor prices come from the database (crystal vials,
+   threads, flux and so on) and from every merchant you open, which also
+   catches reputation discounts. Profiteer also notes which recipes really
+   exist in Forever (see below).
 3. **Profit browser**: a window listing every recipe by profit, margin and how
    well it sells, filtered by profession, skill, or what your characters know.
 4. **Trade ledger**: posts, sales, expiries, purchases, crafts and vendor sales
    on every character, with what each craft cost to make.
 5. **History and analysis**: daily price snapshots, profit over time, and which
    crafts were good investments, both in the game and exported to SQLite.
+
+## Using it
+
+Profiteer needs Auctionator for auction prices: scan the auction house with
+Auctionator as usual. Profiteer copies Auctionator's prices 10 seconds after
+login and a few seconds after you close the auction house.
+
+- `/pf top [n] [all|seen|known] [profession]`: the most profitable crafts per
+  craft, after the auction house cut. `seen` (the default) is recipes the game
+  has shown to exist, `known` is recipes one of your characters knows, and `all`
+  is every recipe in the data. For example, `/pf top 20 all tailoring`.
+- `/pf history <item ID or link>`: the last two weeks of daily auction prices,
+  and the normal price (the median low of the last 7 days).
+- `/pf status`: how many prices, days of history, vendor prices and seen recipes
+  Profiteer has so far.
+- `/pf sync`: copy Auctionator's prices now.
+- `/pf scan`: read the open profession window again, and say how many recipes
+  it lists and how many are learned.
+
+### Which recipes are real
+
+The game's tables also hold recipes that can't be got in Forever, so Profiteer
+counts a recipe as real once the game shows it: learned by one of your
+characters, offered by a trainer, or its recipe item (pattern, plans...) seen
+on the auction house or at a merchant. Profession windows list every recipe in
+the game's tables, obtainable or not, so being listed there doesn't count. Opening each character's professions also
+records which recipes they know and how many items each craft makes, and
+trainers tell Profiteer the skill needed to learn each recipe.
 
 ## Recipe data
 

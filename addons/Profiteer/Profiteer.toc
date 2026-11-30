@@ -12,3 +12,11 @@ Data\Recipes.lua
 Data\Items.lua
 Recipes.lua
 Calculator.lua
+Store.lua
+Format.lua
+History.lua
+AuctionatorSource.lua
+Vendor.lua
+Seen.lua
+Prices.lua
+Core.lua
