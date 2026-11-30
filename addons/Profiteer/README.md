@@ -104,15 +104,27 @@ days, or all time) and a view:
   item that dropped, the learning cost is what it would have sold for on the
   AH as you learned it, so Net says whether learning it beat selling it.
 
+- **Gold by source**: every change in your gold, trades or not, gained and
+  spent per source: AH sales, purchases and deposits, vendor sales and
+  purchases, quest rewards, looted gold, mail, player trades, repairs,
+  flights, training, and other. The summary's **Gold, all sources** section
+  gives the net over the period.
+
+The game doesn't say why gold changed, so each change is put down to the best
+evidence around it: a trade the ledger just recorded for that amount, a quest
+just handed in or coin just looted, or else the window open at the time (at a
+merchant, gold going out that isn't a purchase is a repair). What none of
+these explain is Other.
+
 **Items** narrows to materials and crafted goods (the recipe data's items) or
 the rest of your loot, and **Sold only** to sales. With nothing picked, the
 details panel sums up the period, all time, and the gold on your characters;
 pick a row to dig in. `/pf ledger [days]` gives a summary in chat.
 
 Recipes learned from a recipe item bought before Profiteer was recording have
-no learning cost. Not yet recorded: trades and mail with other players, the deposit lost on an
-auction that expires, and items used up other ways (destroyed, quest
-turn-ins), which stay in their batches. Items you owned before Profiteer was
+no learning cost. Items traded or mailed to other players, and items used up
+other ways (destroyed, quest turn-ins), stay in their batches; the gold side
+of trades, mail and AH deposits shows in Gold by source. Items you owned before Profiteer was
 recording are costed at the AH price when used, and marked as estimated.
 
 ### Item tooltips
@@ -153,7 +165,7 @@ ones above it.
 | `Data/`  | The generated recipe and item data (`tools/recipes.py`). |
 | `Core/`  | `Events`: the event bus every module wires itself to (an error in one listener doesn't stop the rest). `Store`: the saved variables and their upgrades. `Format`: money, durations, colours. |
 | `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content). |
-| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Advice` (the best use of an item). |
+| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `Advice` (the best use of an item). |
 | `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger). |
 | `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `Commands` (`/pf`). |
 

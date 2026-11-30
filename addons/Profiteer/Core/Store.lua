@@ -11,6 +11,7 @@
 --   realms = { [auction house] = { history = { [item] = { [day] = "low:high:available" } } } },
 --   ledger = { lots = ..., events = ..., names = ... },   see Model/Ledger.lua
 --   gold = { [day] = copper on all your characters },
+--   money = { [day] = { [source] = { gained, spent } } },   see Game/Money.lua
 -- }
 local _, ns = ...
 

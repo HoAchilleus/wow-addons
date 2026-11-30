@@ -40,6 +40,10 @@ Columns.VIEWS = {
 		column("revenue", "Revenue", 75), column("cashProfit", "Cash profit", 75),
 		column("craftProfit", "Craft profit", 75), column("net", "Net", 75),
 	},
+	gold = {
+		column("name", "Source", 200, "LEFT"), column("gained", "Gained", 100), column("spent", "Spent", 100),
+		column("net", "Net", 100),
+	},
 }
 
 -- The most columns any view has.
@@ -48,7 +52,7 @@ for _, cols in pairs(Columns.VIEWS) do Columns.MAX = math.max(Columns.MAX, #cols
 
 -- What each view sorts by at first.
 Columns.DEFAULT_SORT = { crafts = "profit", cooldowns = "profit", events = "t", items = "cashProfit",
-	recipes = "cashProfit" }
+	recipes = "cashProfit", gold = "net" }
 
 -- Columns of text, which sort A to Z first; numbers sort biggest first.
 Columns.TEXT = { name = true, profession = true, shared = true, station = true, what = true, who = true }
@@ -95,6 +99,7 @@ local CELLS = {
 	net = function(row) return money(row.net, true) end,
 	revenue = function(row) return row.revenue > 0 and money(row.revenue) or grey("-") end,
 	spent = function(row) return row.spent > 0 and money(row.spent) or grey("-") end,
+	gained = function(row) return row.gained > 0 and money(row.gained) or grey("-") end,
 	sold = function(row) return count(row.sold) end,
 	bought = function(row) return count(row.bought) end,
 	farmed = function(row) return count(row.farmed) end,

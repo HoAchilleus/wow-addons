@@ -138,8 +138,10 @@ end
 local function updateControls()
 	local ledger = state.tab == "ledger"
 	for _, name in ipairs({ "profession", "show", "profitable" }) do buttons[name]:SetShown(not ledger) end
-	for _, name in ipairs({ "period", "view", "soldOnly" }) do buttons[name]:SetShown(ledger) end
-	buttons.items:SetShown(ledger and state.view ~= "recipes")   -- the item filter doesn't apply to recipes
+	for _, name in ipairs({ "period", "view" }) do buttons[name]:SetShown(ledger) end
+	-- The item filters apply to items; Sold only to items and recipes.
+	buttons.items:SetShown(ledger and (state.view == "events" or state.view == "items"))
+	buttons.soldOnly:SetShown(ledger and state.view ~= "gold")
 	for _, name in ipairs({ "profession", "show", "profitable", "period", "view", "items", "soldOnly" }) do
 		buttons[name]:Update()
 	end
@@ -153,7 +155,7 @@ end
 local function drawDetails()
 	local row = state.selected
 	if state.tab == "ledger" then
-		details:Show(row and LedgerView.Details(row) or LedgerView.Summary(state))
+		details:Show(row and LedgerView.Details(row, state) or LedgerView.Summary(state))
 	elseif row then
 		details:Show(RecipeList.Details(row))
 	else
@@ -195,7 +197,7 @@ end
 
 local function footerText()
 	local noun = state.tab ~= "ledger" and "recipes"
-		or ({ events = "transactions", items = "items", recipes = "recipes" })[state.view]
+		or ({ events = "transactions", items = "items", recipes = "recipes", gold = "sources" })[state.view]
 	if state.tab ~= "ledger" then
 		if not AuctionatorSource.Available() then return "Auctionator isn't loaded: no auction prices." end
 		if #list == 0 and state.scope == "seen" and not state.character then
@@ -233,14 +235,16 @@ local function resort()
 	drawRows()
 end
 
--- Two rows for the same thing (a recipe, a transaction, or an item).
+-- Two rows for the same thing (a recipe, a transaction, a source of gold, or an item).
 local function same(a, b)
 	if a.event or b.event then return a.event == b.event end
+	if a.source or b.source then return a.source == b.source end
 	if a.recipe or b.recipe then return a.recipe ~= nil and b.recipe ~= nil and a.recipe.spell == b.recipe.spell end
 	return a.item == b.item
 end
 
-local VIEWS = { events = LedgerView.Events, items = LedgerView.Items, recipes = LedgerView.Recipes }
+local VIEWS = { events = LedgerView.Events, items = LedgerView.Items, recipes = LedgerView.Recipes,
+	gold = LedgerView.GoldSources }
 
 -- Rebuilds the rows from the filters; `reprice` also rereads every price.
 function Browser.Refresh(reprice)

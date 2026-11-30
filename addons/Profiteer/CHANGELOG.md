@@ -48,6 +48,10 @@ All notable changes to Profiteer. The format follows
 - Item tooltips say the best thing to do with an item (sell on the AH, sell to
   a vendor, or craft with a recipe you know) and what one brings each way.
   `/pf tooltip` turns it off.
+- Every change in your gold is put down to a source: AH sales, purchases and
+  deposits, vendors, quest rewards, looted gold, mail, player trades, repairs,
+  flights, training or other. The Ledger tab's Gold by source view and its
+  summary show what came in and went out.
 - A recipe learned from an item is weighed against what that item would have
   sold for on the AH as you learned it, so a dropped recipe's Net says whether
   learning it beat selling it.

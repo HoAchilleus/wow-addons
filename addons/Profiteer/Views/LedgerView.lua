@@ -18,6 +18,7 @@ LedgerView.VIEWS = {
 	{ key = "events", text = "Transactions" },
 	{ key = "items", text = "By item" },
 	{ key = "recipes", text = "By recipe" },
+	{ key = "gold", text = "Gold by source" },
 }
 
 -- Which items to show: materials and crafted goods (the ones in the recipe
@@ -193,6 +194,28 @@ function LedgerView.Recipes(opts)
 	return rows
 end
 
+-- The first day of a period, for the gold totals (kept by day).
+function LedgerView.SinceDay(period)
+	local since = LedgerView.Since(period or "7")
+	if since == 0 then return 0 end
+	return ns.Store.Today() - math.floor((time() - since) / 86400)
+end
+
+-- One row per source of gold gained or spent in the period:
+-- { source, name, gained, spent, net }.
+function LedgerView.GoldSources(opts)
+	local totals = ns.Money.Totals(LedgerView.SinceDay(opts.period))
+	local rows = {}
+	for _, source in ipairs(ns.Money.SOURCES) do
+		local t = totals[source.key]
+		if t and matches(source.text, opts.search) then
+			rows[#rows + 1] = { source = source.key, name = source.text, quality = 1,
+				gained = t[1], spent = t[2], net = t[1] - t[2] }
+		end
+	end
+	return rows
+end
+
 -- Gold on all your characters, as last seen on each.
 function LedgerView.Gold()
 	local total, count = 0, 0
@@ -234,6 +257,14 @@ function LedgerView.Summary(opts)
 		sheet:Header("All time")
 		profitRow(sheet, "Cash profit", all.cashProfit)
 		profitRow(sheet, "Craft profit", all.craftProfit)
+	end
+	-- Every gold change, trades or not: quests, loot, repairs, flights...
+	local _, gained, spent = ns.Money.Totals(LedgerView.SinceDay(period))
+	if gained > 0 or spent > 0 then
+		sheet:Header("Gold, all sources")
+		profitRow(sheet, "Net", gained - spent)
+		sheet:Row("Gained", money(gained))
+		sheet:Row("Spent", money(spent))
 	end
 	local gold, characters = LedgerView.Gold()
 	if characters > 0 then
@@ -336,8 +367,24 @@ local function eventDetails(row)
 	return sheet
 end
 
--- The details panel for a picked row, as a Sheet.
-function LedgerView.Details(row)
+-- The details panel for a picked source of gold (Gold by source).
+local function goldDetails(row, opts)
+	local _, gained, spent = ns.Money.Totals(LedgerView.SinceDay(opts and opts.period))
+	local sheet = Sheet.New(row.name)
+	sheet:Subtitle(LedgerView.PeriodText(opts and opts.period or "7"))
+	sheet:Header("Gold")
+	profitRow(sheet, "Net", row.net, true)
+	sheet:Row("Gained", money(row.gained),
+		{ note = gained > 0 and row.gained > 0 and string.format("%d%% of all gained", row.gained * 100 / gained) or nil })
+	sheet:Row("Spent", money(row.spent),
+		{ note = spent > 0 and row.spent > 0 and string.format("%d%% of all spent", row.spent * 100 / spent) or nil })
+	return sheet
+end
+
+-- The details panel for a picked row, as a Sheet. `opts` is the view's
+-- filters (for the period).
+function LedgerView.Details(row, opts)
+	if row.source then return goldDetails(row, opts) end
 	if row.spell then return recipeDetails(row) end
 	if row.event then return eventDetails(row) end
 	return itemDetails(row)

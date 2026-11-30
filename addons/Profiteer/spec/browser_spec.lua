@@ -337,6 +337,26 @@ describe("Profiteer browser", function()
 			assert.matches("\nPaid: 0c %(dropped%)\n", text)
 		end)
 
+		it("shows gold by source, and every source's net in the summary", function()
+			local today = ns.Store.Today()
+			ns.Money.Add(today, "quest", 5000)
+			ns.Money.Add(today, "repair", -1200)
+			ns.Money.Add(today - 30, "loot", 999)            -- outside the last 7 days
+			ns.Browser.Refresh()
+			assert.matches("%[Gold, all sources%]\nNet: 38s\nGained: 50s\nSpent: 12s", parts.details:Text())
+			parts.buttons.view:_MenuItems()[4].choose()
+			assert.are.equal("2 sources", parts.footer:GetText())
+			assert.is_false(parts.buttons.items:IsShown())
+			assert.is_false(parts.buttons.soldOnly:IsShown())
+			assert.are.same({ "Source", "Gained", "Spent" }, { parts.headers[1].label:GetText(),
+				parts.headers[2].label:GetText(), parts.headers[3].label:GetText() })
+			assert.matches("Quest rewards", cell(1, 1))       -- biggest net first
+			assert.matches("50s", cell(1, 4))
+			assert.matches("Repairs", cell(2, 1))
+			parts.rows[2]:_Click()
+			assert.matches("\nSpent: 12s %(100%% of all spent%)", parts.details:Text())
+		end)
+
 		it("sums up all time and the gold on your characters", function()
 			ProfiteerDB.characters["Crafter-5106"] = { known = {}, money = 1500000 }
 			ns.Browser.Refresh()

@@ -29,6 +29,7 @@ Game\Seen.lua
 Game\Prices.lua
 Game\Trades.lua
 Game\Sync.lua
+Game\Money.lua
 Game\Advice.lua
 
 Views\RecipeList.lua
