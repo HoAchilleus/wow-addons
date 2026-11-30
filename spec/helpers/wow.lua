@@ -280,6 +280,7 @@ function wow.newFrame(name, parent, template) return newFrame(name, parent, temp
 
 wow.inCombat = false
 wow.printed = {}
+wow.clock = 0   -- what GetTime() returns; tests move it on
 
 -- Clears globals from the previous test and installs fresh ones. `extra`
 -- globals (a table) are added on top, for game data a test needs.
@@ -291,6 +292,7 @@ function wow.reset(extra)
 	defined, frames, timers = {}, {}, {}
 	wow.inCombat = false
 	wow.printed = {}
+	wow.clock = 0
 
 	define("CreateFrame", function(_, name, parent, template) return newFrame(name, parent, template) end)
 	define("UIParent", newFrame(nil, nil))
@@ -307,6 +309,7 @@ function wow.reset(extra)
 	end)
 	define("GetPhysicalScreenSize", function() return 1920, 1080 end)
 	define("InCombatLockdown", function() return wow.inCombat end)
+	define("GetTime", function() return wow.clock end)
 	define("UnitAffectingCombat", function() return wow.inCombat end)
 	define("UnitSex", function() return 2 end)
 	define("print", function(...)
