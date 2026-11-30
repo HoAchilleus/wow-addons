@@ -9,6 +9,7 @@ local frame            -- our panel
 local columns = {}     -- the two column frames
 local rowPool, headerPool = {}, {}
 local usedRows, usedHeaders = 0, 0
+local laidOut          -- { blocks, avail }: what the current layout was made from
 
 function Panel.Frame()
 	return frame
@@ -99,23 +100,61 @@ local function inCombat()
 	return InCombatLockdown() or UnitAffectingCombat("player")
 end
 
-function Panel.Refresh()
-	if not frame or not frame:IsVisible() then return end
-	if usedRows > 0 and inCombat() then
-		Stats.UpdateInPlace(usedRowList())
-		return
-	end
-	releaseAll()
-	local ok, blocks = pcall(Stats.Collect, acquireRow)
-	if not ok then return end   -- leave it empty rather than throw errors at the player
+local function availableHeight()
+	return (frame:GetHeight() or 0) - C.PADDING - C.BOTTOM_MARGIN
+end
 
+-- Positions the rows already in blocks. Only moves our own frames, so it's
+-- safe in combat too.
+local function layout(blocks)
+	for _, header in ipairs(headerPool) do header:Hide() end
+	usedHeaders = 0
 	local rowCounts = {}
 	for i, block in ipairs(blocks) do rowCounts[i] = #block.rows end
 	local split = Layout.ChooseSplit(rowCounts)
-	local avail = (frame:GetHeight() or 0) - C.PADDING - C.BOTTOM_MARGIN
+	local avail = availableHeight()
 	local rowHeight = Layout.ChooseRowHeight(rowCounts, split, avail)
 	layoutColumn(columns[1], blocks, 1, split, rowHeight)
 	layoutColumn(columns[2], blocks, split + 1, #blocks, rowHeight)
+	laidOut = { blocks = blocks, avail = avail }
+end
+
+-- Rebuilds every row from the game's current stats.
+local function rebuild()
+	releaseAll()
+	laidOut = nil
+	local ok, blocks = pcall(Stats.Collect, acquireRow)
+	if not ok then return end   -- leave it empty rather than throw errors at the player
+	layout(blocks)
+end
+
+-- Out of combat, the rows are rebuilt even while the character window is
+-- closed, so they're ready if it's first opened in combat, when the game
+-- hides most stats from addons. In combat, rows are only updated in place,
+-- keeping their last value wherever the game won't give a new one.
+function Panel.Refresh()
+	if not frame or not frame:IsShown() then return end   -- turned off with /tcs
+	if not inCombat() then
+		rebuild()
+	elseif usedRows == 0 then
+		if frame:IsVisible() then rebuild() end   -- nothing to keep: show what we can
+	elseif frame:IsVisible() then
+		Stats.UpdateInPlace(usedRowList())
+		-- Rows built while the window was closed may have been sized for a
+		-- pane that wasn't laid out yet.
+		if laidOut and availableHeight() ~= laidOut.avail then layout(laidOut.blocks) end
+	end
+end
+
+-- Takes a last reading as combat starts, keeping the old value of anything
+-- the game already hides.
+function Panel.Snapshot()
+	if not frame or not frame:IsShown() then return end
+	if usedRows > 0 then
+		Stats.UpdateInPlace(usedRowList())
+	else
+		Panel.Refresh()
+	end
 end
 
 -- Several events can arrive at once (gear swap, buffs): refresh once.

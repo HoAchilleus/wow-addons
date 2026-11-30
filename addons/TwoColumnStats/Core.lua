@@ -136,15 +136,18 @@ function Core.OnEvent(_, event, arg1)
 		if TwoColumnStatsDB.enabled == nil then TwoColumnStatsDB.enabled = true end
 	elseif event == "PLAYER_LOGIN" then
 		Core.Setup()
+		Panel.RefreshSoon()   -- read the stats now, before the window is ever opened
+	elseif event == "PLAYER_REGEN_DISABLED" then
+		Panel.Snapshot()
 	else
-		local panel = Panel.Frame()
-		if panel and panel:IsVisible() then Panel.RefreshSoon() end
+		Panel.RefreshSoon()
 	end
 end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 events:RegisterUnitEvent("UNIT_AURA", "player")

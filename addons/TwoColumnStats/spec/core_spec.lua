@@ -122,4 +122,87 @@ describe("TwoColumnStats", function()
 			assert.are.equal(1, refreshes)
 		end)
 	end)
+
+	describe("with the window closed at login", function()
+		local health
+
+		-- The row showing health, if there is one.
+		local function healthRow()
+			for _, child in ipairs({ ns.Panel.Frame():GetChildren() }) do
+				if child.statDef and child.statDef.stat == "HEALTH" and child:IsShown() then return child end
+			end
+		end
+
+		-- Opening the window shows the panel inside it, which runs its OnShow.
+		local function openWindow()
+			frame:Show()
+			ns.Panel.Frame():_RunScript("OnShow")
+		end
+
+		before_each(function()
+			health = "1,769"
+			-- Like the game in combat, refuse to give the value to addons.
+			PAPERDOLL_STATINFO.HEALTH = { updateFunc = function(row)
+				if wow.inCombat then error("secret value") end
+				row.Value:SetText(health)
+			end }
+			_G.PAPERDOLL_STATCATEGORIES = {
+				{ categoryName = "General", stats = { { stat = "HEALTH" } } },
+			}
+			frame:Hide()
+			login()
+		end)
+
+		it("reads the stats at login, before the window is opened", function()
+			assert.is_false(ns.Panel.Frame():IsVisible())
+			assert.are.equal("1,769", healthRow().Value:GetText())
+		end)
+
+		it("shows them when the window is first opened in combat", function()
+			wow.inCombat = true
+			openWindow()
+			assert.are.equal("1,769", healthRow().Value:GetText())
+		end)
+
+		it("keeps them up to date while closed", function()
+			health = "2,000"
+			wow.fire("PLAYER_EQUIPMENT_CHANGED")
+			wow.runTimers()
+			assert.are.equal("2,000", healthRow().Value:GetText())
+		end)
+
+		it("takes a last reading as combat starts", function()
+			health = "2,100"
+			wow.fire("PLAYER_REGEN_DISABLED")
+			wow.inCombat = true
+			openWindow()
+			assert.are.equal("2,100", healthRow().Value:GetText())
+		end)
+
+		it("keeps the last reading through events in combat", function()
+			wow.inCombat = true
+			wow.fire("UNIT_AURA", "player")
+			wow.fire("PLAYER_REGEN_DISABLED")
+			wow.runTimers()
+			openWindow()
+			assert.are.equal("1,769", healthRow().Value:GetText())
+		end)
+
+		it("resizes the rows if the pane had no size yet when they were built", function()
+			local before = healthRow():GetHeight()
+			ns.Panel.Frame():SetHeight(600)
+			wow.inCombat = true
+			openWindow()
+			assert.is_true(healthRow():GetHeight() > before)
+			assert.are.equal("1,769", healthRow().Value:GetText())
+		end)
+
+		it("doesn't read stats while turned off", function()
+			SlashCmdList.TWOCOLUMNSTATS("")
+			health = "2,000"
+			wow.fire("PLAYER_EQUIPMENT_CHANGED")
+			wow.runTimers()
+			assert.are.equal("1,769", healthRow().Value:GetText())
+		end)
+	end)
 end)

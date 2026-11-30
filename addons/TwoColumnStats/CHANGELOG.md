@@ -6,6 +6,13 @@ All notable changes to Two Column Stats. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Opening the character window for the first time in combat no longer leaves most
+  stats missing. Stats are now read at login and kept up to date while the window
+  is closed (on gear and buff changes, and as combat starts), so the window always
+  has recent values to show.
+
 ## [1.0.1] - 2026-11-23
 
 ### Changed
