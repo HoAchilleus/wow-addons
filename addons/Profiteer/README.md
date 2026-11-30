@@ -39,5 +39,11 @@ That looks up the latest build, downloads its tables into
 rewrites `Data/` only if a recipe or item changed. A new build with the same
 recipes leaves the files alone.
 
+The **Recipe data** workflow (`.github/workflows/recipes.yml`) does this every
+day at 06:17 UTC, and can also be run by hand from the Actions tab. When the data changes, it runs
+the checks and opens a pull request (or updates the open one) on the
+`recipe-data/update` branch. It needs **Allow GitHub Actions to create and
+approve pull requests** turned on in the repo's Settings > Actions > General.
+
 Vendor stock isn't in the game's tables, so the vendor-sold reagents are listed
 by hand in `VENDOR_ITEMS` in `tools/recipes.py`.

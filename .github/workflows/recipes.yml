@@ -1,0 +1,91 @@
+name: Recipe data
+
+# Once a day, checks for a new WoW: Forever build and regenerates Profiteer's
+# recipe data from it. If any recipe or item changed, opens (or updates) a pull
+# request with the new data; otherwise does nothing.
+#
+# Needs "Allow GitHub Actions to create and approve pull requests" turned on in
+# the repo's Settings > Actions > General.
+on:
+  schedule:
+    - cron: "17 6 * * *"   # 06:17 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: recipe-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: recipe-data/update
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Find the latest build
+        id: build
+        run: echo "version=$(python3 tools/recipes.py latest)" >> "$GITHUB_OUTPUT"
+
+      # The CSVs for a build never change, so download each build only once.
+      - name: Reuse downloaded CSVs
+        uses: actions/cache@v4
+        with:
+          path: tools/data/wago/${{ steps.build.outputs.version }}
+          key: wago-csv-${{ steps.build.outputs.version }}
+
+      - name: Regenerate the recipe data
+        id: update
+        run: |
+          python3 tools/recipes.py update --build '${{ steps.build.outputs.version }}' | tee update.log
+          if git diff --quiet -- addons/Profiteer/Data; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Pull requests opened with the workflow's token don't start CI, so the
+      # checks run here, before the pull request is opened.
+      - name: Lint and test
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          docker build --tag wow-addons-check tools/docker
+          docker run --rm --volume "$PWD:/repo" wow-addons-check sh scripts/check.sh
+
+      - name: Open or update the pull request
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # An open pull request may already have this exact data.
+          if git fetch --quiet origin "$BRANCH" 2>/dev/null \
+            && git diff --quiet FETCH_HEAD -- addons/Profiteer/Data; then
+            echo "The $BRANCH branch already has this data."
+            exit 0
+          fi
+          git switch -c "$BRANCH"
+          git add addons/Profiteer/Data
+          git commit -m "Update Profiteer recipe data to build $VERSION"
+          git push --force origin "$BRANCH"
+          {
+            echo "Recipe data regenerated from WoW: Forever build $VERSION by the daily Recipe data workflow."
+            echo
+            echo '```'
+            cat update.log
+            echo '```'
+            echo
+            echo "Lint and tests passed in the workflow run before this was opened."
+          } > body.md
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --title "Update Profiteer recipe data to build $VERSION" --body-file body.md
+          else
+            gh pr create --head "$BRANCH" --base main \
+              --title "Update Profiteer recipe data to build $VERSION" --body-file body.md
+          fi
