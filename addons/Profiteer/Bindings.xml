@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="PROFITEER_TOGGLE" header="PROFITEER" category="ADDONS">
+		Profiteer_ToggleBrowser()
+	</Binding>
+</Bindings>

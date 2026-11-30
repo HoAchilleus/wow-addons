@@ -37,8 +37,10 @@ files["addons/TwoColumnStats/**/*.lua"] = {
 }
 
 files["addons/Profiteer/**/*.lua"] = {
-	globals = { "ProfiteerDB", "SLASH_PROFITEER1", "SLASH_PROFITEER2", "Profiteer_OnAddonCompartmentClick" },
+	globals = { "ProfiteerDB", "SLASH_PROFITEER1", "SLASH_PROFITEER2", "Profiteer_OnAddonCompartmentClick",
+		"Profiteer_ToggleBrowser", "BINDING_HEADER_PROFITEER", "BINDING_NAME_PROFITEER_TOGGLE" },
 	read_globals = {
+		"GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet",
 		"tinsert", "UISpecialFrames", "GameTooltip", "ItemRefTooltip", "TooltipDataProcessor", "Minimap",
 		"GetCursorPosition", "geterrorhandler", "GetTime", "C_AuctionHouse",
 		"GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "BuyMerchantItem", "MerchantFrame",

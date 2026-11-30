@@ -56,6 +56,10 @@ All notable changes to Profiteer. The format follows
   sold for on the AH as you learned it, so a dropped recipe's Net says whether
   learning it beat selling it.
 
+- Money shows with coin icons in the window and on tooltips.
+- Ctrl+P opens the profit browser (set at first login if the key is free; change it
+  under Key Bindings, AddOns).
+
 ### Fixed
 
 - The window's close button works in combat.

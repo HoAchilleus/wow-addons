@@ -220,7 +220,7 @@ local function drawRows()
 		local row = list[state.offset + i]
 		button.row = row
 		if row then
-			for c, col in ipairs(cols) do button.cells[c]:SetText(Columns.Cell(row, col.key)) end
+			for c, col in ipairs(cols) do button.cells[c]:SetText(ns.Format.Coins(Columns.Cell(row, col.key))) end
 			button.selected:SetShown(row == state.selected)
 			button:Show()
 		else

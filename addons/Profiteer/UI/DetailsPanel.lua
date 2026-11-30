@@ -81,12 +81,12 @@ function DetailsPanel:Show(sheet)
 			setFont(line.label, "GameFontHighlightSmall")
 			setFont(line.value, entry.big and "GameFontHighlightLarge" or "GameFontHighlight")
 			line.label:SetText(Format.Tone("muted", entry.label))
-			line.value:SetText(Format.Tone(entry.tone, entry.value))
-			line.note:SetText(entry.note and Format.Tone(entry.noteTone or "muted", entry.note) or "")
+			line.value:SetText(Format.Tone(entry.tone, Format.Coins(entry.value)))
+			line.note:SetText(entry.note and Format.Tone(entry.noteTone or "muted", Format.Coins(entry.note)) or "")
 			height = entry.big and BIG_ROW or ROW
 		else
 			setFont(line.label, "GameFontHighlightSmall")
-			line.label:SetText(Format.Tone(entry.tone or "muted", entry.text))
+			line.label:SetText(Format.Tone(entry.tone or "muted", Format.Coins(entry.text)))
 			height = NOTE
 		end
 		line:SetHeight(height)

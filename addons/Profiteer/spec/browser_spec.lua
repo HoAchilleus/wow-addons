@@ -15,7 +15,8 @@ describe("Profiteer browser", function()
 	local ns, parts
 
 	local function slash(msg) SlashCmdList.PROFITEER(msg) end
-	local function cell(row, column) return parts.rows[row].cells[column]:GetText() end
+	local function cell(row, column) return ns.Format.Plain(parts.rows[row].cells[column]:GetText()) end
+	local function rawCell(row, column) return parts.rows[row].cells[column]:GetText() end
 	local function visibleRows()
 		local n = 0
 		for _, row in ipairs(parts.rows) do if row:IsShown() then n = n + 1 end end
@@ -78,6 +79,18 @@ describe("Profiteer browser", function()
 		assert.matches("1s 36c", cell(1, 3))
 		assert.are.equal("252%", cell(1, 4))
 		assert.are.equal("1 recipes", parts.footer:GetText())
+	end)
+
+	it("draws money with coin icons, in the table and the details panel", function()
+		ns.Seen.Mark(ELIXIR, "trainer", TODAY)
+		slash("")
+		parts = ns.Browser._Parts()
+		assert.matches("1|TInterface\\MoneyFrame\\UI%-SilverIcon:0:0:2:0|t 36|TInterface\\MoneyFrame\\UI%-CopperIcon",
+			rawCell(1, 3))
+		parts.rows[1]:_Click()
+		local profit = parts.details.lines[2].value:GetText()
+		assert.matches("UI%-SilverIcon", profit)
+		assert.matches("UI%-CopperIcon", profit)
 	end)
 
 	it("shows a recipe's details when clicked", function()

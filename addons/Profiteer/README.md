@@ -33,8 +33,9 @@ Profiteer needs Auctionator for auction prices: scan the auction house with
 Auctionator as usual. Profiteer copies Auctionator's prices 10 seconds after
 login and a few seconds after you close the auction house.
 
-- `/pf`, the £ button on the minimap, or Profiteer in the addon menu by the
-  minimap: the profit browser. Drag the £ button to move it round the
+- `/pf`, Ctrl+P, the £ button on the minimap, or Profiteer in the addon menu
+  by the minimap: the profit browser. Ctrl+P is set at first login if the key
+  is free; change it under Key Bindings, AddOns. Drag the £ button to move it round the
   minimap; `/pf minimap` hides it or brings it back.
   - Click a column to sort by it, and again to reverse. Scroll with the mouse
     wheel.

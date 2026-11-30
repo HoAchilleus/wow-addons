@@ -34,6 +34,27 @@ function Format.Percent(ratio)
 	return string.format("%d%%", math.floor(ratio * 100 + 0.5))
 end
 
+-- Coin icons, as the game draws money: "4s 77c" -> 4 [silver] 77 [copper].
+local COIN_ICONS = {
+	g = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t",
+	s = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t",
+	c = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t",
+}
+local COIN_LETTERS = { Gold = "g", Silver = "s", Copper = "c" }
+
+-- Every amount of money in a piece of text (as Format.Money writes it), with
+-- coin icons for the g, s and c. Other text is left alone.
+function Format.Coins(text)
+	if type(text) ~= "string" then return text end
+	return (text:gsub("(%d)([gsc])%f[^%w]", function(digit, unit) return digit .. COIN_ICONS[unit] end))
+end
+
+-- The other way: coin icons back to g, s and c (for tests and plain text).
+function Format.Plain(text)
+	if type(text) ~= "string" then return text end
+	return (text:gsub("|TInterface\\MoneyFrame\\UI%-(%a+)Icon[^|]*|t", COIN_LETTERS))
+end
+
 -- Colours, as hex for |cff...|r codes.
 Format.QUALITY_COLORS = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000" }
 Format.TONE_COLORS = { good = "33dd33", bad = "ee4444", gold = "ffd100", muted = "808080" }

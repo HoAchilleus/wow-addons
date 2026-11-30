@@ -43,7 +43,7 @@ local function add(tooltip, item)
 	if issecretvalue and issecretvalue(item) then return end
 	for _, line in ipairs(Tooltip.Lines(item)) do
 		local l, r = line[3], line[4]
-		tooltip:AddDoubleLine(line[1], line[2], l[1], l[2], l[3], r[1], r[2], r[3])
+		tooltip:AddDoubleLine(line[1], Format.Coins(line[2]), l[1], l[2], l[3], r[1], r[2], r[3])
 	end
 end
 

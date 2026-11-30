@@ -41,4 +41,5 @@ UI\DetailsPanel.lua
 UI\Browser.lua
 UI\MinimapButton.lua
 UI\Tooltip.lua
+UI\KeyBinding.lua
 UI\Commands.lua

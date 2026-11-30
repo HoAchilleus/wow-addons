@@ -121,6 +121,17 @@ describe("Profiteer in the game", function()
 			assert.are.equal("-1g 5c", ns.Format.Money(-10005))
 		end)
 
+		it("puts coin icons in for money, and only money", function()
+			local gold = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
+			local copper = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t"
+			assert.are.equal("12" .. gold .. " 5" .. copper .. " each", ns.Format.Coins("12g 5c each"))
+			assert.are.equal("-3" .. gold, ns.Format.Coins("-3g"))
+			for _, text in ipairs({ "1d 23h", "252%", "2 sales", "10 crafts", "|cff33cc99Profiteer|r", "2x Earthroot" }) do
+				assert.are.equal(text, ns.Format.Coins(text))
+			end
+			assert.are.equal("12g 5c each", ns.Format.Plain(ns.Format.Coins("12g 5c each")))
+		end)
+
 		it("formats durations", function()
 			assert.are.equal("1d 23h", ns.Format.Duration(169200))
 			assert.are.equal("3d 23h", ns.Format.Duration(342000))

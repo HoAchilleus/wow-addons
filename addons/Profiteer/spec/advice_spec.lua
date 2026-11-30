@@ -11,7 +11,10 @@ describe("Profiteer advice", function()
 	-- A tooltip that records the lines added to it.
 	local function newTooltip()
 		local tooltip = { lines = {} }
-		function tooltip.AddDoubleLine(_, left, right) tooltip.lines[#tooltip.lines + 1] = left .. " = " .. right end
+		function tooltip.AddDoubleLine(_, left, right)
+			tooltip.raw = right
+			tooltip.lines[#tooltip.lines + 1] = left .. " = " .. ns.Format.Plain(right)
+		end
 		return tooltip
 	end
 
@@ -90,6 +93,7 @@ describe("Profiteer advice", function()
 				"  AH, after cut = 57c",
 				"  Vendor = 20c",
 			}, GameTooltip.lines)
+			assert.matches("^20|TInterface\\MoneyFrame\\UI%-CopperIcon", GameTooltip.raw)   -- drawn as coins
 		end)
 
 		it("leaves other tooltips, and items without prices, alone", function()
