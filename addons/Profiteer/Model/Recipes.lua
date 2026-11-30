@@ -60,6 +60,23 @@ function Recipes.ByItem(item)
 	return byItem[item] or {}
 end
 
+-- The recipes that use an item as a reagent.
+local usedIn
+function Recipes.UsedIn(item)
+	if not usedIn then
+		usedIn = {}
+		for spell in pairs(data()) do
+			local recipe = Recipes.Get(spell)
+			for _, reagent in ipairs(recipe.reagents) do
+				local list = usedIn[reagent.item] or {}
+				list[#list + 1] = recipe
+				usedIn[reagent.item] = list
+			end
+		end
+	end
+	return usedIn[item] or {}
+end
+
 -- The recipe a recipe item (pattern, plans...) teaches, or nil.
 function Recipes.ByRecipeItem(item)
 	local spell = ns.Data and ns.Data.RecipeItems and ns.Data.RecipeItems[item]
@@ -115,5 +132,5 @@ end
 
 -- Forgets cached lookups; for tests that swap the data.
 function Recipes.Reset()
-	cache, byItem, Recipes._taughtBy = {}, nil, nil
+	cache, byItem, usedIn, Recipes._taughtBy = {}, nil, nil, nil
 end

@@ -1,0 +1,110 @@
+-- What to do with an item, and showing it on tooltips.
+local wow = require("wow")
+local loadAddon = require("addon")
+
+local ELIXIR = 3170                      -- Peacebloom, 2 Earthroot, Empty Vial -> Minor Troll's Blood Elixir
+local PEACEBLOOM, EARTHROOT, OUTPUT = 2447, 2449, 3382
+
+describe("Profiteer advice", function()
+	local ns, prices, tooltipHook
+
+	-- A tooltip that records the lines added to it.
+	local function newTooltip()
+		local tooltip = { lines = {} }
+		function tooltip.AddDoubleLine(_, left, right) tooltip.lines[#tooltip.lines + 1] = left .. " = " .. right end
+		return tooltip
+	end
+
+	before_each(function()
+		prices = { [PEACEBLOOM] = 10, [EARTHROOT] = 60, [OUTPUT] = 200 }   -- Earthroot vendors for 20c
+		tooltipHook = nil
+		wow.reset({
+			time = function(t) return t and os.time(t) or 1890000000 end,
+			GetRealmName = function() return "" end,
+			UnitName = function() return "Crafter" end,
+			UnitGUID = function() return "Player-5106-0A1B2C3D" end,
+			UnitFactionGroup = function() return "Horde" end,
+			Enum = { TooltipDataType = { Item = 0 } },
+			TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) tooltipHook = fn end },
+			GameTooltip = newTooltip(),
+		})
+		wow.track("ProfiteerDB", "SLASH_PROFITEER1", "SLASH_PROFITEER2", "Auctionator",
+			"Profiteer_OnAddonCompartmentClick")
+		_G.Auctionator = {
+			API = { v1 = { GetAuctionPriceByItemID = function(_, item) return prices[item] end } },
+			Database = { GetPriceHistory = function() return {} end },
+			State = { CurrentRealm = "PvE Horde" },
+		}
+		ns = loadAddon("Profiteer")
+		wow.fire("ADDON_LOADED", "Profiteer")
+	end)
+
+	local function know(spell)
+		ProfiteerDB.characters["Crafter-5106"] = { known = { [spell] = true } }
+	end
+
+	local function hows(options)
+		local out = {}
+		for i, option in ipairs(options) do out[i] = option.how end
+		return out
+	end
+
+	it("compares the AH, after the cut, with a vendor", function()
+		local options = ns.Advice.For(EARTHROOT)
+		assert.are.same({ "auction", "vendor" }, hows(options))
+		assert.are.equal(57, options.best.value)            -- 60 less 5%
+	end)
+
+	it("values an item in a known recipe by what it adds to the craft", function()
+		know(ELIXIR)
+		local options = ns.Advice.For(EARTHROOT)
+		-- The elixir sells for 190 after the cut; the other reagents cost 10 + 4 (vial from a vendor),
+		-- whatever Earthroot itself costs.
+		-- That leaves 176 for the 2 Earthroot: 88 each.
+		assert.are.same({ "craft", "auction", "vendor" }, hows(options))
+		assert.are.equal(88, options.best.value)
+		assert.are.equal(ELIXIR, options.best.recipe.spell)
+	end)
+
+	it("ignores recipes nobody knows", function()
+		assert.are_not.equal("craft", ns.Advice.For(EARTHROOT).best.how)
+	end)
+
+	it("says to vendor what the AH doesn't pay for", function()
+		prices[EARTHROOT] = 15   -- 14c after the cut, under the 20c a vendor pays
+		assert.are.equal("vendor", ns.Advice.For(EARTHROOT).best.how)
+	end)
+
+	it("doesn't suggest the AH for bind-on-pickup items", function()
+		ns.Data.Items[OUTPUT][3] = 1   -- make it bind on pickup
+		prices[OUTPUT] = 999999
+		assert.are.equal("vendor", ns.Advice.For(OUTPUT).best.how)
+	end)
+
+	describe("tooltips", function()
+		it("adds the best use first, then the others", function()
+			know(ELIXIR)
+			tooltipHook(GameTooltip, { id = EARTHROOT })
+			assert.are.same({
+				"Profiteer: Craft Minor Troll's Blood Elixir = 88c",
+				"  AH, after cut = 57c",
+				"  Vendor = 20c",
+			}, GameTooltip.lines)
+		end)
+
+		it("leaves other tooltips, and items without prices, alone", function()
+			local comparison = newTooltip()
+			tooltipHook(comparison, { id = EARTHROOT })
+			assert.are.same({}, comparison.lines)
+			tooltipHook(GameTooltip, { id = 999999 })
+			assert.are.same({}, GameTooltip.lines)
+		end)
+
+		it("can be turned off with /pf tooltip", function()
+			SlashCmdList.PROFITEER("tooltip")
+			tooltipHook(GameTooltip, { id = EARTHROOT })
+			assert.are.same({}, GameTooltip.lines)
+			assert.matches("off", wow.printed[#wow.printed])
+		end)
+	end)
+end)

@@ -320,6 +320,23 @@ describe("Profiteer browser", function()
 			assert.matches("\nTo pay back: ~1 more sale\n", text)
 		end)
 
+		it("weighs a dropped recipe against what it would have sold for", function()
+			local FORMULA = 20758   -- teaches Minor Wizard Oil
+			local ctx = { t = NOW - 30, who = "Crafter-5106", market = function(item) return AH[item] end }
+			ns.Ledger.Farm(ctx, FORMULA, 1)
+			AH[FORMULA] = 5000                                   -- sells for 50s when you learn it
+			ns.Ledger.LearnFromItem(ctx, ns.Recipes.Get(WIZARD_OIL), FORMULA)
+			AH[FORMULA] = nil
+			parts.buttons.view:_MenuItems()[3].choose()
+			assert.matches("Wizard Oil", cell(1, 1))
+			assert.are.equal("50s", cell(1, 3))                  -- learning it cost you the sale
+			assert.matches("%-50s", cell(1, 9))                  -- nothing crafted and sold yet
+			parts.rows[1]:_Click()
+			local text = parts.details:Text()
+			assert.matches("\nCould have sold for: 50s %(AH, as learned%)\n", text)
+			assert.matches("\nPaid: 0c %(dropped%)\n", text)
+		end)
+
 		it("sums up all time and the gold on your characters", function()
 			ProfiteerDB.characters["Crafter-5106"] = { known = {}, money = 1500000 }
 			ns.Browser.Refresh()

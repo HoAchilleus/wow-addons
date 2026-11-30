@@ -163,6 +163,14 @@ function Commands.minimap()
 	end
 end
 
+function Commands.tooltip()
+	if ns.Tooltip.Toggle() then
+		say("Advice on item tooltips: on.")
+	else
+		say("Advice on item tooltips: off. /pf tooltip turns it back on.")
+	end
+end
+
 function Commands.show()
 	ns.Browser.Toggle()
 end
@@ -176,6 +184,7 @@ function Commands.help()
 	say("/pf sync - copy Auctionator's latest prices now")
 	say("/pf scan - read the open profession window again")
 	say("/pf minimap - hide or show the minimap button")
+	say("/pf tooltip - turn advice on item tooltips off or on")
 end
 
 function Commands.Run(msg)

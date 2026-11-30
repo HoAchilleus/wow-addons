@@ -149,13 +149,17 @@ end
 
 -- Learned a recipe from its recipe item (pattern, plans...), using it up.
 -- Only when the ledger holds one, so its cost is known.
+--   cash   what the recipe item cost you (a drop: nothing)
+--   value  what you gave up by not selling it: its AH price as you learn it,
+--          or its value when you got it if it has no price now
 function Ledger.LearnFromItem(ctx, recipe, item)
 	if Ledger.Held(item) < 1 then return nil end
 	local used = Ledger.Take(item, 1)
 	local src = next(used.from)
+	local price = ctx.market and ctx.market(item)
 	return record({
 		t = ctx.t, who = ctx.who, kind = "learn", item = recipe.item, n = 1, money = 0,
-		cash = used.cash, value = used.value, spell = recipe.spell, src = src, recipeItem = item,
+		cash = used.cash, value = price or used.value, spell = recipe.spell, src = src, recipeItem = item,
 	})
 end
 

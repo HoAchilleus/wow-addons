@@ -100,7 +100,9 @@ days, or all time) and a view:
 - **By item**: totals per item.
 - **By recipe**: per recipe, what learning it cost, how often you crafted
   it, what its crafts sold for, both profits, and **Net**: cash profit less
-  the learning cost. Above zero, the recipe has paid for itself.
+  the learning cost. Above zero, the recipe has paid for itself. For a recipe
+  item that dropped, the learning cost is what it would have sold for on the
+  AH as you learned it, so Net says whether learning it beat selling it.
 
 **Items** narrows to materials and crafted goods (the recipe data's items) or
 the rest of your loot, and **Sold only** to sales. With nothing picked, the
@@ -112,6 +114,20 @@ no learning cost. Not yet recorded: trades and mail with other players, the depo
 auction that expires, and items used up other ways (destroyed, quest
 turn-ins), which stay in their batches. Items you owned before Profiteer was
 recording are costed at the AH price when used, and marked as estimated.
+
+### Item tooltips
+
+Item tooltips say what to do with the item, and what one brings each way:
+
+```
+Profiteer: Craft Arcanite Bar        22g
+  AH, after cut                      10g
+  Vendor                              1s
+```
+
+Crafting counts recipes one of your characters knows: what the craft sells
+for, less the other reagents' cost, for each one of this item it uses.
+Bind-on-pickup items aren't offered for the AH. `/pf tooltip` turns it off.
 
 ### Which recipes are real
 
@@ -137,9 +153,9 @@ ones above it.
 | `Data/`  | The generated recipe and item data (`tools/recipes.py`). |
 | `Core/`  | `Events`: the event bus every module wires itself to (an error in one listener doesn't stop the rest). `Store`: the saved variables and their upgrades. `Format`: money, durations, colours. |
 | `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content). |
-| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history). |
+| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Advice` (the best use of an item). |
 | `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger). |
-| `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Browser` (the window), `MinimapButton`, `Commands` (`/pf`). |
+| `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `Commands` (`/pf`). |
 
 Modules announce changes on the bus (`PROFITEER_PRICES_UPDATED`,
 `PROFITEER_LEDGER_UPDATED`) rather than calling the window, which listens and

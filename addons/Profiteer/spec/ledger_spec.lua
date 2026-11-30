@@ -107,6 +107,14 @@ describe("Ledger", function()
 		assert.are.same({ 1, 150000 }, { s.learned, s.learnSpent })
 	end)
 
+	it("values a dropped recipe at its AH price as you learn it", function()
+		local RECIPE = 12958
+		Ledger.Farm(ctx, RECIPE, 1)                 -- dropped; no AH price yet when looted
+		prices[RECIPE] = 90000                      -- by the time you learn it, it sells for 9g
+		local learn = Ledger.LearnFromItem(ctx, transmute, RECIPE)
+		assert.are.same({ 0, 90000, "farmed" }, { learn.cash, learn.value, learn.src })
+	end)
+
 	it("sums up a period", function()
 		Ledger.Buy(ctx, "buy_ah", THORIUM, 1, 1200)
 		Ledger.Farm(ctx, CRYSTAL, 1)

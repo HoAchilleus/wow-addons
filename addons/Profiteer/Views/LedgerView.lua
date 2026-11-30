@@ -139,7 +139,11 @@ end
 
 -- One row per recipe you learned, crafted or sold the makings of in the
 -- period: what learning it cost, and what its crafts sold for.
---   net = cash profit - learning cost: above zero, the recipe paid for itself.
+--   learn      what learning it cost you: the trainer's fee, what you paid
+--              for the recipe item, or for one that dropped, what it would
+--              have sold for on the AH as you learned it
+--   learnCash  the gold actually spent on it (a drop: nothing)
+--   net        cash profit - learn: above zero, learning it beat selling it.
 function LedgerView.Recipes(opts)
 	local since = LedgerView.Since(opts.period or "7")
 	local bySpell, rows = {}, {}
@@ -160,7 +164,11 @@ function LedgerView.Recipes(opts)
 		if e.t >= since then
 			if e.kind == "learn" and e.spell then
 				local r = row(e.spell)
-				if r then r.learn, r.learnedFrom = (r.learn or 0) + (e.cash or 0), e.src end
+				if r then
+					r.learn = (r.learn or 0) + (e.value or e.cash or 0)
+					r.learnCash = (r.learnCash or 0) + (e.cash or 0)
+					r.learnedFrom = e.src
+				end
 			elseif e.kind == "craft" and e.spell then
 				local r = row(e.spell)
 				if r then r.crafts, r.made = r.crafts + 1, r.made + e.n end
@@ -250,8 +258,14 @@ local function recipeDetails(row)
 	if row.learn then
 		sheet:Row("Net", money(row.net), { tone = Sheet.Tone(row.net), big = true,
 			note = row.net >= 0 and "paid for itself" or "not paid back yet", noteTone = row.net >= 0 and "good" or "bad" })
-		local from = { trainer = "trainer", auction = "AH", vendor = "vendor" }
-		sheet:Row("Learned for", money(row.learn), { note = from[row.learnedFrom] or "recipe item" })
+		local from = { trainer = "trainer", auction = "bought on AH", vendor = "bought at vendor", farmed = "dropped" }
+		if row.learnCash and row.learnCash ~= row.learn then
+			-- A recipe item you could have sold: learning it cost you the sale.
+			sheet:Row("Could have sold for", money(row.learn), { note = "AH, as learned" })
+			sheet:Row("Paid", money(row.learnCash), { note = from[row.learnedFrom] or "recipe item" })
+		else
+			sheet:Row("Learned for", money(row.learn), { note = from[row.learnedFrom] or "recipe item" })
+		end
 		if row.net < 0 and row.sold > 0 and row.cashProfit > 0 then
 			local sales = math.ceil(-row.net / (row.cashProfit / row.sold))
 			sheet:Row("To pay back", "~" .. sales .. (sales == 1 and " more sale" or " more sales"))
@@ -297,6 +311,9 @@ local function eventDetails(row)
 	end
 	if e.kind == "learn" then
 		sheet:Row("Cost", money(e.cash), { note = e.src == "trainer" and "trainer" or "recipe item" })
+		if e.value and e.value ~= e.cash then
+			sheet:Row("Could have sold for", money(e.value), { note = "AH, as learned" })
+		end
 	elseif e.kind == "craft" then
 		sheet:Row("Reagents", money(e.cash), { note = "worth " .. money(e.value) })
 	elseif e.kind == "farm" then

@@ -45,6 +45,12 @@ All notable changes to Profiteer. The format follows
 - The details panel sets out the numbers as labelled rows under headings, with
   the headline figure larger and profits in green or red, instead of prose.
 - The window remembers where it was dragged to and what it was showing.
+- Item tooltips say the best thing to do with an item (sell on the AH, sell to
+  a vendor, or craft with a recipe you know) and what one brings each way.
+  `/pf tooltip` turns it off.
+- A recipe learned from an item is weighed against what that item would have
+  sold for on the AH as you learned it, so a dropped recipe's Net says whether
+  learning it beat selling it.
 
 ### Fixed
 

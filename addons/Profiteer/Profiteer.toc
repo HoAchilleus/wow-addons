@@ -29,6 +29,7 @@ Game\Seen.lua
 Game\Prices.lua
 Game\Trades.lua
 Game\Sync.lua
+Game\Advice.lua
 
 Views\RecipeList.lua
 Views\LedgerView.lua
@@ -38,4 +39,5 @@ UI\Columns.lua
 UI\DetailsPanel.lua
 UI\Browser.lua
 UI\MinimapButton.lua
+UI\Tooltip.lua
 UI\Commands.lua
