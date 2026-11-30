@@ -119,6 +119,13 @@ def test_package_includes_game_textures_from_media(repo, tmp_path):
     assert "Demo/media/icon.png" not in names
 
 
+def test_package_includes_key_bindings(repo, tmp_path):
+    (repo / "addons" / "Demo" / "Bindings.xml").write_text("<Bindings/>\n")
+    zip_path = release.package("Demo", tmp_path / "dist", repo / "addons", repo)
+    with zipfile.ZipFile(zip_path) as zf:
+        assert "Demo/Bindings.xml" in zf.namelist()
+
+
 def test_package_refuses_broken_addon(repo, tmp_path):
     (repo / "addons" / "Demo" / "Core.lua").unlink()
     with pytest.raises(release.ReleaseError, match="Core.lua"):
