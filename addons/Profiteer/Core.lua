@@ -34,6 +34,7 @@ function Core.Sync()
 	local newRecipes = Seen.FromRecipeItems("auction", today, function(item)
 		return AuctionatorSource.Price(item) ~= nil
 	end)
+	ns.Browser.DataChanged()
 	return changed, newRecipes
 end
 
@@ -190,7 +191,9 @@ end
 local function onSlash(msg)
 	local command, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	command = command:lower()
-	if command == "top" then
+	if command == "" or command == "show" then
+		ns.Browser.Toggle()
+	elseif command == "top" then
 		Core.Top(rest)
 	elseif command == "status" then
 		Core.Status()
@@ -203,6 +206,12 @@ local function onSlash(msg)
 		end
 	elseif command == "history" then
 		Core.ShowHistory(rest)
+	elseif command == "minimap" then
+		if ns.MinimapButton.Toggle() then
+			say("Minimap button shown.")
+		else
+			say("Minimap button hidden. /pf minimap brings it back.")
+		end
 	elseif command == "scan" then
 		local listed, learned = Seen.ScanProfession(Store.Today())
 		if listed == 0 then
@@ -211,11 +220,13 @@ local function onSlash(msg)
 			say(string.format("This profession window lists %d recipes; %d of them are learned.", listed, learned))
 		end
 	else
-		say("/pf top [n] [all|seen|known] [profession] - most profitable crafts")
+		say("/pf - open the profit browser (also in the addon menu by the minimap)")
+		say("/pf top [n] [all|seen|known] [profession] - most profitable crafts, in chat")
 		say("/pf history <item> - daily auction prices")
 		say("/pf status - what Profiteer knows so far")
 		say("/pf sync - copy Auctionator's latest prices now")
 		say("/pf scan - read the open profession window again")
+		say("/pf minimap - hide or show the minimap button")
 	end
 end
 
@@ -228,6 +239,7 @@ local handlers = {
 		if name == ADDON then Store.Init() end
 	end,
 	PLAYER_LOGIN = function()
+		ns.MinimapButton.Update()
 		C_Timer.After(SYNC_DELAY_LOGIN, Core.Sync)
 	end,
 	AUCTION_HOUSE_CLOSED = function()

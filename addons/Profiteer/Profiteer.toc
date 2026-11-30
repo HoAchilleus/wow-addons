@@ -7,6 +7,8 @@
 ## SavedVariables: ProfiteerDB
 ## OptionalDeps: Auctionator
 ## X-Category: Professions
+## IconTexture: Interface\AddOns\Profiteer\media\pound
+## AddonCompartmentFunc: Profiteer_OnAddonCompartmentClick
 
 Data\Recipes.lua
 Data\Items.lua
@@ -19,4 +21,7 @@ AuctionatorSource.lua
 Vendor.lua
 Seen.lua
 Prices.lua
+List.lua
+Browser.lua
+MinimapButton.lua
 Core.lua

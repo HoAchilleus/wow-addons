@@ -17,6 +17,17 @@ function Format.Money(copper)
 	return sign .. table.concat(parts, " ")
 end
 
+-- 169200 -> "1d 23h"; 3600 -> "1h"; 600 -> "10m"
+function Format.Duration(seconds)
+	local days, hours = math.floor(seconds / 86400), math.floor(seconds / 3600) % 24
+	local minutes = math.floor(seconds / 60) % 60
+	local parts = {}
+	if days > 0 then parts[#parts + 1] = days .. "d" end
+	if hours > 0 then parts[#parts + 1] = hours .. "h" end
+	if minutes > 0 and days == 0 then parts[#parts + 1] = minutes .. "m" end
+	return #parts > 0 and table.concat(parts, " ") or (seconds .. "s")
+end
+
 -- 0.254 -> "25%"
 function Format.Percent(ratio)
 	if ratio == nil then return "?" end

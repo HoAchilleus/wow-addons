@@ -82,6 +82,19 @@ function Recipes.TaughtBy(spell)
 	return Recipes._taughtBy[spell]
 end
 
+-- A recipe's cooldown in seconds (0 for none), and the group of recipes that
+-- share it (like "Transmute - Alchemy"), or nil.
+function Recipes.Cooldown(spell)
+	local cd = ns.Data and ns.Data.Cooldowns and ns.Data.Cooldowns[spell]
+	if not cd then return 0, nil end
+	return cd[1], cd[2] or nil
+end
+
+-- The station a recipe must be crafted at ("Anvil", "Moonwell"...), or nil.
+function Recipes.Station(spell)
+	return ns.Data and ns.Data.Stations and ns.Data.Stations[spell]
+end
+
 function Recipes.ProfessionName(id)
 	return ns.Data and ns.Data.Professions and ns.Data.Professions[id]
 end

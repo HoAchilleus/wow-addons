@@ -18,8 +18,9 @@ release workflow never uploads it. Install it with
    threads, flux and so on) and from every merchant you open, which also
    catches reputation discounts. Profiteer also notes which recipes really
    exist in Forever (see below).
-3. **Profit browser**: a window listing every recipe by profit, margin and how
-   well it sells, filtered by profession, skill, or what your characters know.
+3. **Profit browser** (done): a window listing every recipe by profit, margin
+   and how often it's listed, filtered by profession, search, or what your
+   characters know, with each recipe's costs in detail.
 4. **Trade ledger**: posts, sales, expiries, purchases, crafts and vendor sales
    on every character, with what each craft cost to make.
 5. **History and analysis**: daily price snapshots, profit over time, and which
@@ -31,6 +32,27 @@ Profiteer needs Auctionator for auction prices: scan the auction house with
 Auctionator as usual. Profiteer copies Auctionator's prices 10 seconds after
 login and a few seconds after you close the auction house.
 
+- `/pf`, the £ button on the minimap, or Profiteer in the addon menu by the
+  minimap: the profit browser. Drag the £ button to move it round the
+  minimap; `/pf minimap` hides it or brings it back.
+  - Click a column to sort by it, and again to reverse. Scroll with the mouse
+    wheel.
+  - **Profession** and **Show** are dropdowns. Show is recipes seen in the
+    game, known by any of your characters, every recipe, or one character's.
+  - **Crafts** and **Cooldowns** tabs: recipes you can repeat, and ones with
+    a cooldown (transmutes, Mooncloth...), which shows the cooldown instead of
+    Listed, and **Shared with** instead of the profession: recipes showing the
+    same group (like Transmute) share one cooldown.
+  - **Station** is where a recipe must be crafted: an anvil, forge, cooking
+    fire, moonwell and so on.
+  - **Recipe** is what learning a recipe nobody knows costs: the trainer's
+    fee, or its recipe item at a vendor or on the AH.
+  - **Listed** is how many of the last 14 days the item was on the auction
+    house: a rough guide to whether it sells.
+  - Click a recipe for the details: each reagent's price and where it comes
+    from (AH, vendor or crafted), whether it's cheap or dear today against its
+    normal price, the sale, and for recipes nobody knows, what learning it
+    costs and how many crafts pay that back.
 - `/pf top [n] [all|seen|known] [profession]`: the most profitable crafts per
   craft, after the auction house cut. `seen` (the default) is recipes the game
   has shown to exist, `known` is recipes one of your characters knows, and `all`

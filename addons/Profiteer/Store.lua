@@ -2,7 +2,7 @@
 --
 -- ProfiteerDB = {
 --   version = 1,
---   settings = { historyDays = 365 },
+--   settings = { historyDays = 365, minimap = true, minimapAngle = 200 },
 --   vendor = { [item] = { price = unit price, limited = bool, time = when seen } },
 --   recipes = { [spell] = { seen = { [how] = day }, learn = skill, cost = trainer cost,
 --                           yield = { min, max } } },
@@ -15,7 +15,11 @@ local Store = {}
 ns.Store = Store
 
 Store.VERSION = 2
-Store.DEFAULTS = { historyDays = 365 }
+Store.DEFAULTS = {
+	historyDays = 365,
+	minimap = true,         -- show the minimap button
+	minimapAngle = 200,     -- where on the minimap's edge, in degrees (0 is east)
+}
 
 -- Days are counted from 1 January 2020 in local time, as Auctionator does, so
 -- its days and ours line up.

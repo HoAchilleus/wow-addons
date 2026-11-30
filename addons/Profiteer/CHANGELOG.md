@@ -21,4 +21,15 @@ All notable changes to Profiteer. The format follows
 - Notes which recipes exist in the game (profession windows, trainers, recipe
   items on the auction house or at merchants), which each character knows, the
   skill to learn them, and how many items each craft makes.
-- `/pf top`, `/pf history`, `/pf status` and `/pf sync`.
+- `/pf top`, `/pf history`, `/pf status`, `/pf sync` and `/pf scan`.
+- The profit browser (`/pf`, or the addon menu by the minimap): every recipe
+  sortable by profit, margin, cost and days listed, filtered by profession,
+  search, scope and character, with a details panel for each recipe.
+- A £ button on the minimap opens the profit browser; drag it to move it, and
+  `/pf minimap` hides it.
+- Profession and Show (including one character's recipes) are dropdowns.
+- Crafts and Cooldowns tabs, with each cooldown and the recipes that share it
+  (from the game's data).
+- A Recipe column with what learning each unknown recipe costs.
+- A Station column with where each recipe must be crafted, and on the
+  Cooldowns tab, which recipes share a cooldown.

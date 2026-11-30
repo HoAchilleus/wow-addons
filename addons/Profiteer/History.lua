@@ -69,6 +69,28 @@ function History.Prune(history, firstDay)
 	return dropped
 end
 
+-- How an item has been trading over the `span` days up to and including today:
+--   days       how many of those days it was listed
+--   available  the average number listed on those days (nil if unknown)
+--   latest     the most recent day's low
+function History.Stats(history, item, today, span)
+	local days, availableSum, availableDays, latest, latestDay = 0, 0, 0, nil, nil
+	for _, d in ipairs(History.Get(history, item)) do
+		if d.day > today - span and d.day <= today then
+			days = days + 1
+			if d.available then
+				availableSum, availableDays = availableSum + d.available, availableDays + 1
+			end
+		end
+		if not latestDay or d.day > latestDay then latest, latestDay = d.low, d.day end
+	end
+	return {
+		days = days,
+		available = availableDays > 0 and availableSum / availableDays or nil,
+		latest = latest,
+	}
+end
+
 -- The median of the daily lows over the last `span` days before `today`
 -- (today not counted): a "normal" price that one odd day doesn't move.
 function History.Normal(history, item, today, span)

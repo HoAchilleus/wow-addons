@@ -33,6 +33,25 @@ function Prices.NewCalculator(opts)
 	})
 end
 
+-- What it costs to learn a recipe, the cheapest way seen: the trainer's fee,
+-- or its recipe item from a merchant or the auction house. Returns cost and
+-- where ("trainer", "vendor", "auction"), or nil.
+function Prices.LearnCost(recipe)
+	local best, from
+	local function consider(cost, source)
+		if cost and (not best or cost < best) then best, from = cost, source end
+	end
+	local stored = ProfiteerDB.recipes[recipe.spell]
+	consider(stored and stored.cost, "trainer")
+	local item = Recipes.TaughtBy(recipe.spell)
+	if item then
+		local learned = ProfiteerDB.vendor[item]
+		consider(learned and learned.price, "vendor")
+		consider(AuctionatorSource.Price(item), "auction")
+	end
+	return best, from
+end
+
 -- Every recipe passing `filter(recipe)`, evaluated and sorted by profit
 -- (recipes without a profit last).
 function Prices.Rank(calc, filter)
