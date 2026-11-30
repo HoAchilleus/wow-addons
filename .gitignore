@@ -19,3 +19,6 @@ __pycache__/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Game data tables downloaded for tools/recipes.py
+tools/data/
