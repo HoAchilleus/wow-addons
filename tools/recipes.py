@@ -35,7 +35,10 @@ OUT_DIR = REPO / "addons" / "Profiteer" / "Data"
 CSV_ROOT = REPO / "tools" / "data" / "wago"
 
 PRODUCT = "wowf"   # WoW: Forever
-TABLES = ["SkillLine", "SkillLineAbility", "SpellEffect", "SpellReagents", "ItemSparse", "ItemEffect", "ItemXItemEffect"]
+TABLES = [
+    "SkillLine", "SkillLineAbility", "SpellEffect", "SpellReagents", "ItemSparse", "ItemEffect", "ItemXItemEffect",
+    "SpellCooldowns", "SpellCategories", "SpellCategory", "SpellCastingRequirements", "SpellFocusObject",
+]
 CSV_URL = "https://wago.tools/db2/{table}/csv?build={build}"
 LATEST_URL = "https://wago.tools/api/builds/{product}/latest"
 USER_AGENT = "wow-addons recipe updater (tools/recipes.py)"
@@ -90,6 +93,9 @@ class Recipe:
     grey: int     # skill where it gives no more skill-ups
     reagents: list[tuple[int, int]] = field(default_factory=list)
     taught_by: int | None = None   # the recipe item (pattern, plans...) that teaches it
+    cooldown: int = 0              # seconds before it can be crafted again
+    cooldown_group: str | None = None   # recipes sharing the cooldown, e.g. "Transmute - Alchemy"
+    station: str | None = None     # where it must be crafted, e.g. "Anvil", "Moonwell"
 
 
 @dataclass
@@ -172,6 +178,28 @@ def build(tables: dict[str, list[dict[str, str]]]) -> tuple[list[Recipe], dict[i
         if recipe and item in items_by_id and (recipe.taught_by is None or item < recipe.taught_by):
             recipe.taught_by = item
 
+    # Cooldowns (transmutes, Mooncloth...). A category cooldown is shared by
+    # every spell in the category, like all transmutes.
+    category_names = {num(c["ID"]): c["Name_lang"] for c in tables["SpellCategory"]}
+    categories = {num(c["SpellID"]): num(c["Category"]) for c in tables["SpellCategories"]
+                  if num(c["DifficultyID"]) == 0}
+    for c in tables["SpellCooldowns"]:
+        recipe = recipes.get(num(c["SpellID"]))
+        if not recipe or num(c["DifficultyID"]) != 0:
+            continue
+        own, shared = num(c["RecoveryTime"]), num(c["CategoryRecoveryTime"])
+        recipe.cooldown = max(own, shared) // 1000
+        if shared > 0 and categories.get(recipe.spell):
+            recipe.cooldown_group = category_names.get(categories[recipe.spell]) or None
+
+    # Crafting stations: anvils, forges, cooking fires, moonwells...
+    station_names = {num(f["ID"]): f["Name_lang"] for f in tables["SpellFocusObject"]}
+    for c in tables["SpellCastingRequirements"]:
+        recipe = recipes.get(num(c["SpellID"]))
+        focus = num(c.get("RequiresSpellFocus"))
+        if recipe and focus > 0 and station_names.get(focus):
+            recipe.station = station_names[focus]
+
     used = {r.item for r in recipes.values()} | {p for r in recipes.values() for p, _ in r.reagents}
     used |= {r.taught_by for r in recipes.values() if r.taught_by}
     items = {}
@@ -214,6 +242,15 @@ def render_recipes(recipes: list[Recipe], build_id: str) -> str:
     lines += ["}\n", "-- [recipe item] = the spell it teaches", "ns.Data.RecipeItems = {"]
     for r in sorted((r for r in recipes if r.taught_by), key=lambda r: r.taught_by):
         lines.append(f"\t[{r.taught_by}] = {r.spell},")
+    lines += ["}\n", "-- [spell] = { cooldown in seconds, shared cooldown group or false }", "ns.Data.Cooldowns = {"]
+    for r in recipes:
+        if r.cooldown > 0:
+            group = lua_string(r.cooldown_group) if r.cooldown_group else "false"
+            lines.append(f"\t[{r.spell}] = {{ {r.cooldown}, {group} }},")
+    lines += ["}\n", "-- [spell] = the station it must be crafted at", "ns.Data.Stations = {"]
+    for r in recipes:
+        if r.station:
+            lines.append(f"\t[{r.spell}] = {lua_string(r.station)},")
     lines.append("}\n")
     return "\n".join(lines)
 

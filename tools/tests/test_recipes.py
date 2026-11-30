@@ -65,6 +65,21 @@ def csv_dir(tmp_path):
         [1, 70, 6000],
         [2, 71, 6001],
     ])
+    cooldowns = ["ID", "DifficultyID", "CategoryRecoveryTime", "RecoveryTime", "SpellID"]
+    write_csv(tmp_path / "SpellCooldowns.csv", cooldowns, [
+        [1, 0, 82800000, 0, 3170],    # a shared 23-hour cooldown
+        [2, 0, 0, 3600000, 25124],    # its own 1-hour cooldown
+    ])
+    write_csv(tmp_path / "SpellCategories.csv", ["ID", "DifficultyID", "Category", "SpellID"], [
+        [1, 0, 310, 3170],
+        [2, 0, 5, 25124],
+    ])
+    write_csv(tmp_path / "SpellCategory.csv", ["ID", "Name_lang"], [[310, "Transmute - Alchemy"], [5, "Other"]])
+    write_csv(tmp_path / "SpellCastingRequirements.csv", ["ID", "SpellID", "RequiresSpellFocus"], [
+        [1, 3170, 9],   # needs an Alchemy Lab
+        [2, 25124, 0],
+    ])
+    write_csv(tmp_path / "SpellFocusObject.csv", ["ID", "Name_lang"], [[9, "Alchemy Lab"]])
     return tmp_path
 
 
@@ -84,6 +99,22 @@ def test_build_treats_zero_yield_as_one(csv_dir):
 def test_items_cover_outputs_and_reagents_only(csv_dir):
     _, items = recipes.build(recipes.load_tables(csv_dir))
     assert sorted(items) == [2447, 2449, 3371, 3382, 6000, 10940, 17034, 20744]
+
+
+def test_cooldowns(csv_dir, tmp_path):
+    built, items = recipes.build(recipes.load_tables(csv_dir))
+    assert [(r.cooldown, r.cooldown_group) for r in built] == [(82800, "Transmute - Alchemy"), (3600, None)]
+    recipes.write(built, items, "1.60.1.1", tmp_path)
+    text = (tmp_path / "Recipes.lua").read_text(encoding="utf-8")
+    assert '\t[3170] = { 82800, "Transmute - Alchemy" },' in text
+    assert "\t[25124] = { 3600, false }," in text
+
+
+def test_stations(csv_dir, tmp_path):
+    built, items = recipes.build(recipes.load_tables(csv_dir))
+    assert [r.station for r in built] == ["Alchemy Lab", None]
+    recipes.write(built, items, "1.60.1.1", tmp_path)
+    assert '\t[3170] = "Alchemy Lab",' in (tmp_path / "Recipes.lua").read_text(encoding="utf-8")
 
 
 def test_recipe_items_teach_their_recipe(csv_dir, tmp_path):
