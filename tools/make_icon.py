@@ -22,7 +22,7 @@ OUT = REPO / "addons" / "Profiteer" / "media"
 
 SIZE = 64
 SAMPLES = 4                  # per axis, so 16 per pixel
-COLOR = (16, 116, 222)       # a clear blue
+COLOR = (255, 209, 0)        # the game's gold, as in its own headings
 STROKE = 25.0                # stroke width, in the design's 300-unit square
 
 Point = tuple[float, float]
