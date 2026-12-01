@@ -263,6 +263,31 @@ describe("Profiteer sell timing", function()
 		assert.matches(" · you sell most on Tue$", ns.MarketTiming.Line(HERB).text)
 	end)
 
+	describe("on tooltips, for what the best use sells", function()
+		local function sellLine(item)
+			for _, line in ipairs(ns.Tooltip.Lines(item)) do
+				if line[1]:match("^  Sell") then return line[1] end
+			end
+		end
+
+		it("times the crafted item when the advice is to craft", function()
+			-- Greater Arcane Elixir (13454): 3 Dreamfoil, Mountain Silversage, Crystal Vial. Known, and
+			-- worth far more than selling the Dreamfoil.
+			ProfiteerDB.characters["Crafter-5106"] = { known = { [17573] = true } }
+			history(POTION, 35, function() return 10000 end)        -- the elixir: 120s now, normally 100s
+			history(HERB, 35, function() return 2000 end)
+			assert.are.equal("craft", ns.Advice.For(HERB).best.how)
+			assert.are.equal("  Sell Greater Arcane Elixir: good time, +20% vs usual", sellLine(HERB))
+		end)
+
+		it("leaves it off when the advice is to vendor", function()
+			history(HERB, 35, function() return 2000 end)
+			prices[HERB] = 1                                           -- the AH pays less than a vendor
+			assert.are.equal("vendor", ns.Advice.For(HERB).best.how)
+			assert.is_nil(sellLine(HERB))
+		end)
+	end)
+
 	it("adds the line to the item's tooltip", function()
 		history(HERB, 35, function() return 1700 end)
 		local found

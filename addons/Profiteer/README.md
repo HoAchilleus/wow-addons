@@ -169,11 +169,14 @@ the vendor price is in Profiteer's lines. `/pf tooltip` turns all of this off.
 
 ### Sell timing
 
-Item tooltips also say whether now is a good time to sell on the AH:
+Item tooltips also say whether now is a good time to sell, for what the
+best option above sells: the item itself on the AH, or what the recommended
+craft makes (`Sell Greater Arcane Elixir: ...`). There's no line when the best
+option is a vendor, which pays the same whenever.
 
 ```
   Sell: good time, +18% vs usual
-  Sell: wait, usually +20% on Thu · Raid release in 8 days
+  Sell Greater Arcane Elixir: wait, usually +20% on Thu · Raid release in 8 days
   Sell: average time · you sell most on Tue
   Sell: learning (9 of 14 days)
 ```

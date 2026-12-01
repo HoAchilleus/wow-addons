@@ -78,6 +78,8 @@ All notable changes to Profiteer. The format follows
   Auctionator scan), pooled across items of the same kind, with your own sales
   and patches (scheduled in `Data/Patches.lua`, or a new game build) taken into
   account. The price history now covers everything Auctionator scans.
+  The line is for what the best use sells: the item on the AH, or what the
+  recommended craft makes; none when the best use is a vendor.
 
 ### Fixed
 

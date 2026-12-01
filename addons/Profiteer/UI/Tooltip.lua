@@ -4,7 +4,11 @@
 --   Profiteer: Craft Arcanite Bar          22g
 --     AH, after cut                         10g
 --     Vendor                                 1s
+--     Sell Arcanite Bar: wait, usually +12% on Thu
 --     Hold Shift for the stack of 20
+--
+-- The "Sell" line is about selling what the best option sells: the item on
+-- the AH, or what the recommended craft makes (none when it's a vendor).
 --
 -- Holding Shift over a stack shows what the whole stack brings. The game's
 -- own "Sell Price" line is left off, as the vendor price is here already.
@@ -47,6 +51,22 @@ local function learnLines(learn, times)
 	}
 end
 
+-- When to sell, for what the best option sells: the item itself on the AH,
+-- or what the recommended craft makes. None for a vendor: it pays the same
+-- whenever.
+local function timingLine(best, item)
+	if not best or best.how == "vendor" then return nil end
+	local sold, label = item, "  Sell: "
+	if best.how == "craft" then
+		sold = best.recipe.item
+		local made = Recipes.Item(sold)
+		label = "  Sell " .. (made and made.name or "it") .. ": "
+	end
+	local timing = ns.MarketTiming.Line(sold)
+	if not timing then return nil end
+	return { label .. timing.text, "", TIMING_COLORS[timing.kind] or GREY, GREY }
+end
+
 -- The lines to add for `count` of an item (a stack; 1 if not), each
 -- { left, right, leftColor, rightColor }; none when there's no price at all.
 -- With `whole`, the figures are for the whole stack.
@@ -66,10 +86,8 @@ function Tooltip.Lines(item, count, whole)
 		if not options.best then lines[1] = { title, "", GOLD, GOLD } end
 		for _, line in ipairs(learnLines(options.learn, times)) do lines[#lines + 1] = line end
 	end
-	local timing = ns.MarketTiming.Line(item)
-	if timing then
-		lines[#lines + 1] = { "  Sell: " .. timing.text, "", TIMING_COLORS[timing.kind] or GREY, GREY }
-	end
+	local timing = timingLine(options.best, item)
+	if timing then lines[#lines + 1] = timing end
 	if #lines > 0 and count > 1 and not whole then
 		lines[#lines + 1] = { "  Hold Shift for the stack of " .. count, "", GREY, GREY }
 	end
