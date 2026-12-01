@@ -75,9 +75,10 @@ All notable changes to Profiteer. The format follows
 
 ### Fixed
 
-- Tooltip advice no longer suggests a craft that would use up another mat worth
-  more elsewhere (sold, or in another recipe you know); the next best option
-  shows instead.
+- Tooltip advice no longer suggests a craft that would use up a mat you can't
+  get more of when that mat is worth more elsewhere (sold, or in another recipe
+  you know); the next best option shows instead. Mats you can buy count at
+  their price.
 
 - Gold sent by mail (to your other characters, say) counts as Mail, not Other.
 - Items sold to a vendor have their names recorded, for items Profiteer never saw looted.

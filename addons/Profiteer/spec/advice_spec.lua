@@ -76,7 +76,7 @@ describe("Profiteer advice", function()
 		assert.are.equal(ELIXIR, options.best.recipe.spell)
 	end)
 
-	describe("when the other reagents are worth more elsewhere", function()
+	describe("weighing a craft's other reagents", function()
 		local MANA_POTION, MAGEROYAL, POTION = 2331, 785, 2455   -- Mageroyal, Peacebloom, Empty Vial
 
 		before_each(function()
@@ -84,16 +84,18 @@ describe("Profiteer advice", function()
 			prices[MAGEROYAL] = 20
 		end)
 
-		it("still crafts when nothing else pays more for them", function()
-			prices[POTION] = 30                      -- mana potions sell for little
+		it("costs a mat you can buy at its price, however well another recipe uses it", function()
+			prices[POTION] = 1000                    -- each Peacebloom makes ~9s as a mana potion...
+			-- ...but another costs 10c on the AH, so using one in the elixir costs 10c.
 			assert.are.equal("craft", ns.Advice.For(EARTHROOT).best.how)
 			assert.are.equal(88, ns.Advice.For(EARTHROOT).best.value)
 		end)
 
-		it("gives way when the Peacebloom would make more in another recipe", function()
-			prices[POTION] = 1000                    -- each Peacebloom makes ~9s as a mana potion
+		it("costs a mat you can't buy at its best use, and gives way when that's worth more", function()
+			prices[PEACEBLOOM] = nil                 -- none on the AH: the Peacebloom you have is all there is
+			prices[POTION] = 1000
 			local options = ns.Advice.For(EARTHROOT)
-			-- The elixir would use up that Peacebloom: valued at its potion worth, the elixir loses money.
+			-- The elixir would use up a Peacebloom worth ~9s as a mana potion: it loses, selling wins.
 			assert.are.equal("auction", options.best.how)
 			assert.are.equal(57, options.best.value)
 		end)
@@ -101,14 +103,27 @@ describe("Profiteer advice", function()
 		it("moves on to the next best craft", function()
 			prices[POTION] = 1000
 			local options = ns.Advice.For(PEACEBLOOM)
-			-- Peacebloom itself: best as a mana potion, not the elixir.
 			assert.are.equal("craft", options.best.how)
 			assert.are.equal(MANA_POTION, options.best.recipe.spell)
 		end)
 
-		it("values the other reagents at their market price when they'd sell for more", function()
-			prices[PEACEBLOOM] = 150                 -- buys at 150, sells for 142 after the cut
-			-- Elixir: 190 - 150 - 4 = 36 for 2 Earthroot, 18 each: selling Earthroot wins.
+		it("doesn't count a cheap vendor mat at its best use (Greater Arcane Elixir)", function()
+			-- Greater Arcane Elixir: 3 Dreamfoil, Mountain Silversage, Crystal Vial (5s at a vendor).
+			-- Elixir of Brute Force also uses a Crystal Vial, and sells for far more.
+			local GAE, BRUTE_FORCE = 17573, 17557
+			local DREAMFOIL, SILVERSAGE, GAE_ITEM, BRUTE_ITEM = 13463, 13465, 13454, 13453
+			ProfiteerDB.characters["Crafter-5106"] = { known = { [GAE] = true, [BRUTE_FORCE] = true } }
+			prices[DREAMFOIL], prices[SILVERSAGE], prices[GAE_ITEM] = 2069, 1250, 12485
+			prices[BRUTE_ITEM], prices[8846], prices[13466] = 26971, 300, 500
+			local options = ns.Advice.For(SILVERSAGE)
+			-- 12485 less the cut, less 3 Dreamfoil and the 5s vial: 51s 54c a Silversage.
+			assert.are.equal("craft", options.best.how)
+			assert.are.equal(GAE, options.best.recipe.spell)
+			assert.are.equal("51s 54c", ns.Format.Money(options.best.value))
+		end)
+
+		it("costs a mat you'd sell for more than it costs at its price", function()
+			prices[PEACEBLOOM] = 150                 -- Elixir: 190 - 150 - 4 = 36 for 2 Earthroot, 18 each
 			assert.are.equal("auction", ns.Advice.For(EARTHROOT).best.how)
 		end)
 	end)

@@ -6,9 +6,10 @@
 --   vendor   what a vendor pays
 --   craft    for each known recipe using it: what the craft sells for, less
 --            the other reagents, per one of this item. The other reagents
---            count at what they cost or what they'd bring used elsewhere,
---            whichever is more, so a craft that spends a mat better used in
---            another recipe (or sold) gives way to the next best option.
+--            count at what replacing them costs; one you can't get more of
+--            (not on the AH, at a vendor, or craftable) counts at its best
+--            use elsewhere, so a craft that would spend it gives way to the
+--            next best option when that use is worth more.
 local _, ns = ...
 local Recipes, Seen, Prices, AuctionatorSource, Events = ns.Recipes, ns.Seen, ns.Prices, ns.AuctionatorSource, ns.Events
 
@@ -83,10 +84,11 @@ local function bestUse(c, item, exclude, depth, memo)
 end
 
 -- What one of `item` adds to a craft of `recipe`: what the craft sells for,
--- less its other reagents. Each of those costs whichever is more: getting it
--- (buying or crafting), or its own best use elsewhere, so a recipe that
--- spends a mat better used in another way doesn't come out on top. Nil
--- without prices.
+-- less its other reagents. A reagent you can get more of (on the AH, from a
+-- vendor, or by crafting it) costs what replacing it does: if it's better
+-- used elsewhere, you'd buy another for that. One you can't get more of
+-- costs its own best use elsewhere (sold, or in another recipe you know),
+-- since spending it here gives that up. Nil without prices.
 function craftValue(c, recipe, item, depth, memo)
 	local result = c:Evaluate(recipe)
 	if not result.value then return nil end
@@ -95,8 +97,7 @@ function craftValue(c, recipe, item, depth, memo)
 		if line.item == item then
 			count = line.count
 		else
-			local elsewhere = bestUse(c, line.item, recipe, depth - 1, memo)
-			local unit = line.unit and elsewhere and math.max(line.unit, elsewhere) or line.unit or elsewhere
+			local unit = line.unit or bestUse(c, line.item, recipe, depth - 1, memo)
 			if not unit then return nil end
 			others = others + unit * line.count
 		end
