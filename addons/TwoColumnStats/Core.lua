@@ -21,16 +21,38 @@ local function shouldWiden()
 	return db().enabled and not collapsed and CharacterStatsPaneScrollBox:IsShown() and true or false
 end
 
+-- The window's width for the current pane, with or without the extra room.
+local function frameWidth(widen)
+	local frame = CharacterFrame
+	local collapsed = frame.IsRightPaneCollapsed and frame:IsRightPaneCollapsed()
+	local base = collapsed and CHARACTER_FRAME_COLLAPSED_WIDTH or CHARACTER_FRAME_WIDTH
+	return base and base + (widen and C.EXTRA_WIDTH or 0)
+end
+
+local settingWidth = false   -- true while we're the ones resizing the window
+
+local function setFrameWidth(width)
+	settingWidth = true
+	CharacterFrame:SetWidth(width)
+	settingWidth = false
+end
+
+-- Other addons can resize the window too. ReputationGuide, for one, sets it
+-- back to the game's width whenever the game updates its size. While the two
+-- columns are showing, put the extra room back straight away.
+local function onFrameSetWidth(_, width)
+	if settingWidth or not baseHostWidth or not shouldWiden() then return end
+	local wanted = frameWidth(true)
+	if wanted and math.abs((width or 0) - wanted) > 0.5 then setFrameWidth(wanted) end
+end
+
 -- Widens the character window while the two columns are showing, and back.
 function Core.ApplyWidth()
 	local frame = CharacterFrame
 	if not paneHost() or not baseHostWidth then return end
 	local widen = shouldWiden()
-	local collapsed = frame.IsRightPaneCollapsed and frame:IsRightPaneCollapsed()
-	local base = collapsed and CHARACTER_FRAME_COLLAPSED_WIDTH or CHARACTER_FRAME_WIDTH
-	if base then
-		frame:SetWidth(base + (widen and C.EXTRA_WIDTH or 0))
-	end
+	local width = frameWidth(widen)
+	if width then setFrameWidth(width) end
 	paneHost():SetWidth(baseHostWidth + (widen and C.EXTRA_WIDTH or 0))
 	Background.Update(paneHost(), frame, widen, Panel.Frame())
 	-- Positions can settle a frame later, so check once more then.
@@ -71,6 +93,7 @@ function Core.Setup()
 	if CharacterFrame.UpdateSize then
 		hooksecurefunc(CharacterFrame, "UpdateSize", Core.ApplyWidth)
 	end
+	hooksecurefunc(CharacterFrame, "SetWidth", onFrameSetWidth)
 	host:HookScript("OnShow", Core.ApplyWidth)
 	host:HookScript("OnHide", Core.ApplyWidth)
 	CharacterFrame:HookScript("OnShow", Core.ApplyWidth)

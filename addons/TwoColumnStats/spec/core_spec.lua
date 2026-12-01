@@ -93,6 +93,35 @@ describe("TwoColumnStats", function()
 			assert.are.equal(540, frame._width)
 		end)
 
+		describe("when another addon resizes the window", function()
+			-- Like ReputationGuide: after the game updates the window's size,
+			-- set it back to the game's own width.
+			local function addRepGuideStyleHook()
+				hooksecurefunc(CharacterFrame, "UpdateSize", function()
+					if math.abs(CharacterFrame:GetWidth() - 540) > 0.5 then CharacterFrame:SetWidth(540) end
+				end)
+			end
+
+			it("keeps the extra room while the two columns show", function()
+				addRepGuideStyleHook()
+				CharacterFrame:UpdateSize()
+				assert.are.equal(540 + ns.Config.EXTRA_WIDTH, frame._width)
+			end)
+
+			it("lets it resize the window on other tabs", function()
+				CharacterStatsPaneScrollBox:Hide()
+				CharacterFrame:SetWidth(300)
+				assert.are.equal(300, frame._width)
+			end)
+
+			it("lets it resize the window when turned off", function()
+				SlashCmdList.TWOCOLUMNSTATS("")
+				addRepGuideStyleHook()
+				CharacterFrame:UpdateSize()
+				assert.are.equal(540, frame._width)
+			end)
+		end)
+
 		it("/tcs debug asks for the window when it has no position", function()
 			SlashCmdList.TWOCOLUMNSTATS("debug")
 			assert.matches("open the character window first", wow.printed[#wow.printed])

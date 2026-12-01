@@ -6,6 +6,12 @@ All notable changes to Two Column Stats. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The character window no longer ends up too narrow for the two columns when
+  another addon resets its width (such as ReputationGuide). The right-hand column
+  and the window's side tabs no longer overlap.
+
 ## [1.1.0] - 2026-11-30
 
 ### Fixed
