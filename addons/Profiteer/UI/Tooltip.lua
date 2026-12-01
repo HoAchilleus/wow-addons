@@ -36,7 +36,11 @@ end
 local function edge(craft, options)
 	local sell
 	for _, option in ipairs(options) do
-		if option.how ~= "craft" and (not sell or option.value > sell.value) then sell = option end
+		-- Not an AH price too low to list at, unless there's nothing else.
+		if option.how ~= "craft" and (not sell or (sell.cheap and not option.cheap)
+			or (option.value > sell.value and (sell.cheap or not option.cheap))) then
+			sell = option
+		end
 	end
 	if not sell or sell.value <= 0 then return "" end
 	local pct = math.floor((craft.value / sell.value - 1) * 100 + 0.5)
@@ -82,7 +86,7 @@ end
 -- or what the recommended craft makes. None for a vendor: it pays the same
 -- whenever.
 local function timingLine(best, item)
-	if not best or best.how == "vendor" then return nil end
+	if not best or best.how == "vendor" or best.sellTo == "vendor" then return nil end
 	local sold, label = item, "  Sell: "
 	if best.how == "craft" then
 		sold = best.recipe.item

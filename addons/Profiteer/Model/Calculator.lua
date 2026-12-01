@@ -10,6 +10,8 @@
 --       canCraft   = function(recipe) end,  -- optional: limit crafting reagents
 --       yield      = function(recipe) end,  -- optional: items per craft (default recipe.count)
 --       craftReagents = true,               -- price reagents at their craft cost if cheaper
+--       minAuction = function() end,        -- optional: an AH price under this isn't worth
+--                                           -- listing at; a vendor takes the output instead
 --       ahCut = 0.05,
 --   })
 --   local result = calc:Evaluate(recipe)
@@ -36,6 +38,7 @@ function Calculator.New(opts)
 	calc.yield = opts.yield or function(recipe) return recipe.count end
 	calc.craftReagents = opts.craftReagents ~= false
 	calc.ahCut = opts.ahCut or DEFAULT_AH_CUT
+	calc.minAuction = opts.minAuction or function() return 0 end
 	calc.memo = {}        -- item -> { cost, source, recipe } or false
 	calc.visiting = {}    -- items whose cost is being worked out (breaks loops)
 	return calc
@@ -101,7 +104,9 @@ end
 --   reagents           { item, count, unit, source, total } for each reagent
 --   auctionValue       what the output sells for on the AH, after the cut
 --   vendorValue        what a vendor pays for the output
---   value, sellTo      the better of the two and where ("auction" / "vendor")
+--   value, sellTo      the better of the two and where ("auction" / "vendor"); a vendor
+--                      when the AH price is under minAuction (and a vendor buys it)
+--   cheap              true when the AH price is under minAuction
 --   profit, margin     value - cost, and profit / cost
 function Calc:Evaluate(recipe)
 	local result = { recipe = recipe, reagents = {} }
@@ -127,10 +132,12 @@ function Calc:Evaluate(recipe)
 	if not self.bindOnPickup(item) then
 		local price = self.auction(item)
 		result.auctionValue = price and price * count * (1 - self.ahCut)
+		result.cheap = price and price < (self.minAuction() or 0) or nil
 	end
 	local sell = self.vendorSell(item)
 	result.vendorValue = sell and sell * count
-	if result.auctionValue and (not result.vendorValue or result.auctionValue >= result.vendorValue) then
+	local auctionCounts = result.auctionValue and not (result.cheap and result.vendorValue)
+	if auctionCounts and (not result.vendorValue or result.auctionValue >= result.vendorValue) then
 		result.value, result.sellTo = result.auctionValue, "auction"
 	elseif result.vendorValue then
 		result.value, result.sellTo = result.vendorValue, "vendor"

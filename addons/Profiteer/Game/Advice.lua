@@ -22,7 +22,10 @@ local AH_CUT = 0.05
 -- A calculator on current prices, rebuilt when prices change.
 local calc
 function Advice.Calculator()
-	calc = calc or Prices.NewCalculator({ reagentRecipes = "known" })
+	calc = calc or Prices.NewCalculator({
+		reagentRecipes = "known",
+		minAuction = function() return Advice.MinAuction() end,   -- crafts sell what they make the same way
+	})
 	return calc
 end
 Events.On(Events.PRICES_UPDATED, function() calc = nil end)
@@ -52,12 +55,14 @@ end
 -- theirs. Two recipes deep covers the game's chains and keeps tooltips quick.
 Advice.DEPTH = 2
 
--- What one of an item brings sold: on the AH after the cut, or to a vendor.
+-- What one of an item brings sold: on the AH after the cut, or to a vendor
+-- (the vendor when the AH price is under the minimum worth listing at).
 local function marketValue(item)
 	local best = vendorPrice(item)
 	if not bindsOnPickup(item) then
 		local price = AuctionatorSource.Price(item)
-		if price and (not best or price * (1 - AH_CUT) > best) then best = price * (1 - AH_CUT) end
+		local cheap = price and best and price < Advice.MinAuction()
+		if price and not cheap and (not best or price * (1 - AH_CUT) > best) then best = price * (1 - AH_CUT) end
 	end
 	return best
 end
@@ -141,7 +146,7 @@ function Advice.For(item, c)
 		if known or Seen.IsSeen(recipe.spell) then
 			local value = craftValue(c, recipe, item, Advice.DEPTH, memo)
 			if value and known and (not bestCraft or value > bestCraft.value) then
-				bestCraft = { how = "craft", value = value, recipe = recipe }
+				bestCraft = { how = "craft", value = value, recipe = recipe, sellTo = c:Evaluate(recipe).sellTo }
 			elseif value and not known and (not bestLearn or value > bestLearn.value) then
 				bestLearn = { recipe = recipe, value = value }
 			end

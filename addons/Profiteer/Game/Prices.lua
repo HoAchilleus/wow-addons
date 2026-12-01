@@ -25,6 +25,7 @@ function Prices.NewCalculator(opts)
 			return info and info.bindOnPickup
 		end,
 		yield = Seen.Yield,
+		minAuction = opts.minAuction,
 		canCraft = function(recipe)
 			if which == "known" then return Seen.KnownByAnyone(recipe.spell) end
 			if which == "seen" then return Seen.IsSeen(recipe.spell) end

@@ -139,6 +139,21 @@ describe("Profiteer advice", function()
 			assert.are.same({ "Profiteer: Vendor = 20c", "  AH, after cut (under 1s) = 57c" }, GameTooltip.lines)
 		end)
 
+		it("counts what a craft makes at its vendor price when that's too cheap to list too", function()
+			ProfiteerDB.settings.minAuction = 1000           -- 10s: Earthroot and the elixir are both under
+			know(ELIXIR)
+			ns.Data.Items[OUTPUT][4] = 20                    -- the elixir vendors for 20c: crafting loses
+			assert.are.equal("vendor", ns.Advice.For(EARTHROOT).best.how)
+			ns.Data.Items[OUTPUT][4] = 150                   -- for 1s 50c: worth crafting, then vendoring
+			local craft = ns.Advice.For(EARTHROOT).best
+			assert.are.same({ "craft", "vendor" }, { craft.how, craft.sellTo })
+			tooltipHook(GameTooltip, { id = EARTHROOT })
+			assert.matches("vs vendor%)", GameTooltip.lines[1])      -- not against the AH it won't use
+			for _, line in ipairs(GameTooltip.lines) do
+				assert.is_nil(line:match("^  Sell"))                    -- no AH timing for a vendor sale
+			end
+		end)
+
 		it("still says AH when it's the only way to sell", function()
 			ProfiteerDB.settings.minAuction = 100
 			ns.Data.Items[EARTHROOT][4] = 0                  -- no vendor price
