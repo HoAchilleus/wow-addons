@@ -167,6 +167,36 @@ Over a stack, hold **Shift** to see what the whole stack brings (the tooltip
 says so when there's a stack). The game's own "Sell Price" line is left off, as
 the vendor price is in Profiteer's lines. `/pf tooltip` turns all of this off.
 
+### Sell timing
+
+Item tooltips also say whether now is a good time to sell on the AH:
+
+```
+  Sell: good time, +18% vs usual
+  Sell: wait, usually +20% on Thu · Raid release in 8 days
+  Sell: average time · you sell most on Tue
+  Sell: learning (9 of 14 days)
+```
+
+- **Good** when the price now is 10% or more over its normal (7-day median);
+  **poor** when it's 10% or more under.
+- **Wait** when the item (or its kind) usually sells 10% or more higher at
+  another time of the week.
+- **Days of the week** are learnt from the daily price history (available as
+  soon as there are 14 days), **times of day** from each full Auctionator scan
+  (so they only cover the times you scan). A pattern only counts after four
+  samples (four Wednesdays, say) and when it stands clear of the item's own
+  noise. Until an item has its own, it borrows its kind's (all herbs, all
+  potions...); items with fewer than 3 listed are too jumpy to learn from.
+- **Your sales**: once you've sold an item 5 times, the day you sell it most.
+- **Patches**: the days around one are left out of the patterns, the line
+  warns when one's coming (two weeks ahead) and says when prices are still
+  settling after one (a week). Scheduled patches are listed by hand in
+  `Data/Patches.lua`; a new game build is noticed by itself.
+
+To learn all this, the price history now covers everything Auctionator scans,
+not only the recipe data's items, so the saved variables grow with it.
+
 ### Profession window
 
 Each recipe in the game's profession window shows its profit a craft at the
@@ -222,10 +252,10 @@ ones above it.
 
 | Folder   | What's in it |
 | -------- | ------------ |
-| `Data/`  | The generated recipe and item data (`tools/recipes.py`). |
+| `Data/`  | The generated recipe and item data (`tools/recipes.py`), and `Patches.lua`, the scheduled patches, kept by hand. |
 | `Core/`  | `Events`: the event bus every module wires itself to (an error in one listener doesn't stop the rest). `Store`: the saved variables and their upgrades. `Format`: money, durations, colours. |
-| `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content). |
-| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `Advice` (the best use of an item). |
+| `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content), `Timing` (sell-timing patterns). |
+| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `MarketTiming` (when to sell), `Advice` (the best use of an item). |
 | `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger), `Graph` (Graph). |
 | `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Chart` (the bar chart), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `ProfessionTags` (profit in the profession window), `KeyBinding` (Ctrl+P), `Commands` (`/pf`). |
 

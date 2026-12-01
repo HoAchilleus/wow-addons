@@ -36,6 +36,38 @@ function AuctionatorSource.Age(item)
 	return ok and age or nil
 end
 
+-- Every plain item Auctionator has prices for (not gear with random suffixes,
+-- which it keeps per suffix), from its database object; {} when that can't
+-- be read.
+function AuctionatorSource.Items()
+	local db = Auctionator and Auctionator.Database and Auctionator.Database.db
+	local items = {}
+	if type(db) ~= "table" then return items end
+	for key in pairs(db) do
+		local item = type(key) == "string" and key:match("^(%d+)$")
+		if item then items[#items + 1] = tonumber(item) end
+	end
+	return items
+end
+
+-- Calls `callback` when Auctionator finishes a full scan of the auction
+-- house. Partial searches don't count: they'd leave most prices stale. Falls
+-- back to Auctionator's public update callback if its internals change.
+function AuctionatorSource.OnFullScan(callback)
+	local bus = Auctionator and Auctionator.EventBus
+	local fullScan = Auctionator and Auctionator.FullScan and Auctionator.FullScan.Events
+	if bus and bus.Register and fullScan and fullScan.ScanComplete then
+		bus:Register({ ReceiveEvent = function() callback() end }, { fullScan.ScanComplete })
+		return true
+	end
+	local v1 = api()
+	if v1 and v1.RegisterForDBUpdate then
+		v1.RegisterForDBUpdate(CALLER, callback)
+		return true
+	end
+	return false
+end
+
 -- An item's daily history as { day, low, high, available }, or nil when
 -- Auctionator's history can't be read.
 function AuctionatorSource.History(item)

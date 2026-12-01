@@ -19,6 +19,9 @@ local GOLD = { 1, 0.82, 0 }
 local GREY = { 0.7, 0.7, 0.7 }
 local WHITE = { 1, 1, 1 }
 local GREEN = { 0.2, 0.87, 0.2 }
+local RED = { 0.93, 0.27, 0.27 }
+-- The sell-timing line's colour by verdict.
+local TIMING_COLORS = { good = GREEN, wait = GOLD, poor = RED, average = GREY, learning = GREY, patch = GOLD }
 
 local function enabled()
 	return Store.DB() ~= nil and Store.Setting("tooltip")
@@ -62,6 +65,10 @@ function Tooltip.Lines(item, count, whole)
 	if options.learn then
 		if not options.best then lines[1] = { title, "", GOLD, GOLD } end
 		for _, line in ipairs(learnLines(options.learn, times)) do lines[#lines + 1] = line end
+	end
+	local timing = ns.MarketTiming.Line(item)
+	if timing then
+		lines[#lines + 1] = { "  Sell: " .. timing.text, "", TIMING_COLORS[timing.kind] or GREY, GREY }
 	end
 	if #lines > 0 and count > 1 and not whole then
 		lines[#lines + 1] = { "  Hold Shift for the stack of " .. count, "", GREY, GREY }

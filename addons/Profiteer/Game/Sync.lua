@@ -11,10 +11,13 @@ ns.Sync = Sync
 local DELAY_LOGIN = 10       -- seconds: give Auctionator time to load its database
 local DELAY_AH_CLOSED = 3    -- seconds: Auctionator finishes processing a scan
 
--- Every item worth a price history: recipe outputs, reagents and recipe items.
+-- Every item worth a price history: everything Auctionator has prices for
+-- (for sell timing and flipping), and the recipe data's items.
 function Sync.TrackedItems()
-	local list = {}
-	for item in pairs(ns.Data.Items) do list[#list + 1] = item end
+	local seen, list = {}, {}
+	for item in pairs(ns.Data.Items) do seen[item] = true end
+	for _, item in ipairs(AuctionatorSource.Items()) do seen[item] = true end
+	for item in pairs(seen) do list[#list + 1] = item end
 	table.sort(list)
 	return list
 end

@@ -12,6 +12,7 @@
 
 Data\Recipes.lua
 Data\Items.lua
+Data\Patches.lua
 
 Core\Events.lua
 Core\Format.lua
@@ -22,6 +23,7 @@ Model\Calculator.lua
 Model\History.lua
 Model\Ledger.lua
 Model\Sheet.lua
+Model\Timing.lua
 
 Game\AuctionatorSource.lua
 Game\Vendor.lua
@@ -30,6 +32,7 @@ Game\Prices.lua
 Game\Trades.lua
 Game\Sync.lua
 Game\Money.lua
+Game\MarketTiming.lua
 Game\Advice.lua
 
 Views\RecipeList.lua

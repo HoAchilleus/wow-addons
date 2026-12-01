@@ -73,6 +73,12 @@ All notable changes to Profiteer. The format follows
 
 - `tools/export.py` exports everything to SQLite for analysis outside the game.
 
+- Tooltips say whether now is a good time to sell an item on the AH, from
+  patterns by day of the week (price history) and time of day (each full
+  Auctionator scan), pooled across items of the same kind, with your own sales
+  and patches (scheduled in `Data/Patches.lua`, or a new game build) taken into
+  account. The price history now covers everything Auctionator scans.
+
 ### Fixed
 
 - Tooltip advice no longer suggests a craft that would use up a mat you can't
