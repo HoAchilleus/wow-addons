@@ -25,6 +25,7 @@ Store.DEFAULTS = {
 	minimapAngle = 200,     -- where on the minimap's edge, in degrees (0 is east)
 	tooltip = true,         -- advice on item tooltips
 	professionTags = true,  -- profit against each recipe in the profession window
+	minAuction = 1000,      -- copper: an AH price under this isn't worth listing (/pf minah)
 }
 
 -- Days are counted from 1 January 2020 in local time, as Auctionator does, so

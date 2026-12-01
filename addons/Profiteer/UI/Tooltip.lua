@@ -46,7 +46,9 @@ local function edge(craft, options)
 end
 
 local function describe(option, options)
-	if option.how == "auction" then return "AH, after cut" end
+	if option.how == "auction" then
+		return "AH, after cut" .. (option.cheap and (" (under " .. Format.Money(Advice.MinAuction()) .. ")") or "")
+	end
 	if option.how == "vendor" then return "Vendor" end
 	local item = Recipes.Item(option.recipe.item)
 	return "Craft " .. (item and item.name or "it") .. edge(option, options)

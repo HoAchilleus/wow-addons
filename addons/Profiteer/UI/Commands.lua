@@ -177,6 +177,26 @@ function Commands.tags()
 	end
 end
 
+-- /pf minah [amount]: the lowest AH price worth listing at, below which the
+-- tooltip advises a vendor (or a craft) instead.
+function Commands.minah(args)
+	local settings = Store.DB().settings
+	if args ~= "" then
+		local copper = Format.ParseMoney(args)
+		if not copper then
+			say("Give an amount, like /pf minah 10s or /pf minah 1g 50s (0 turns it off).")
+			return
+		end
+		settings.minAuction = copper
+	end
+	if settings.minAuction > 0 then
+		say(string.format("Items under %s aren't worth the AH: tooltips advise a vendor or a craft instead.",
+			Format.Coins(Format.Money(settings.minAuction))))
+	else
+		say("Tooltips advise the AH whenever it pays most.")
+	end
+end
+
 function Commands.show()
 	ns.Browser.Toggle()
 end
@@ -192,6 +212,7 @@ function Commands.help()
 	say("/pf minimap - hide or show the minimap button")
 	say("/pf tooltip - turn advice on item tooltips off or on")
 	say("/pf tags - turn profit in the profession window off or on")
+	say("/pf minah [amount] - the lowest AH price worth listing at (e.g. 10s; 0 for off)")
 end
 
 function Commands.Run(msg)

@@ -47,6 +47,7 @@ describe("Profiteer advice", function()
 		}
 		ns = loadAddon("Profiteer")
 		wow.fire("ADDON_LOADED", "Profiteer")
+		ProfiteerDB.settings.minAuction = 0   -- these prices are all pennies; tested on its own below
 	end)
 
 	local function know(spell)
@@ -125,6 +126,36 @@ describe("Profiteer advice", function()
 		it("costs a mat you'd sell for more than it costs at its price", function()
 			prices[PEACEBLOOM] = 150                 -- Elixir: 190 - 150 - 4 = 36 for 2 Earthroot, 18 each
 			assert.are.equal("auction", ns.Advice.For(EARTHROOT).best.how)
+		end)
+	end)
+
+	describe("the lowest AH price worth listing at", function()
+		it("advises a vendor for things too cheap to bother listing", function()
+			ProfiteerDB.settings.minAuction = 100            -- Earthroot's 60c is under 1s
+			local options = ns.Advice.For(EARTHROOT)
+			assert.are.same({ "vendor", "auction" }, hows(options))
+			assert.is_true(options[2].cheap)
+			tooltipHook(GameTooltip, { id = EARTHROOT })
+			assert.are.same({ "Profiteer: Vendor = 20c", "  AH, after cut (under 1s) = 57c" }, GameTooltip.lines)
+		end)
+
+		it("still says AH when it's the only way to sell", function()
+			ProfiteerDB.settings.minAuction = 100
+			ns.Data.Items[EARTHROOT][4] = 0                  -- no vendor price
+			assert.are.equal("auction", ns.Advice.For(EARTHROOT).best.how)
+		end)
+
+		it("is set with /pf minah, 10s to start with", function()
+			assert.are.equal(1000, ns.Store.DEFAULTS.minAuction)
+			SlashCmdList.PROFITEER("minah 1g 50s")
+			assert.are.equal(15000, ProfiteerDB.settings.minAuction)
+			SlashCmdList.PROFITEER("minah 25")                -- a plain number is silver
+			assert.are.equal(2500, ProfiteerDB.settings.minAuction)
+			SlashCmdList.PROFITEER("minah lots")
+			assert.are.equal(2500, ProfiteerDB.settings.minAuction)
+			assert.matches("Give an amount", wow.printed[#wow.printed])
+			SlashCmdList.PROFITEER("minah 0")
+			assert.are.equal(0, ProfiteerDB.settings.minAuction)
 		end)
 	end)
 

@@ -11,7 +11,8 @@
 --            use elsewhere, so a craft that would spend it gives way to the
 --            next best option when that use is worth more.
 local _, ns = ...
-local Recipes, Seen, Prices, AuctionatorSource, Events = ns.Recipes, ns.Seen, ns.Prices, ns.AuctionatorSource, ns.Events
+local Recipes, Seen, Prices, AuctionatorSource, Events, Store =
+	ns.Recipes, ns.Seen, ns.Prices, ns.AuctionatorSource, ns.Events, ns.Store
 
 local Advice = {}
 ns.Advice = Advice
@@ -106,9 +107,18 @@ function craftValue(c, recipe, item, depth, memo)
 	return (result.value - others) / count
 end
 
+-- The lowest AH price worth listing an item at (the minAuction setting).
+function Advice.MinAuction()
+	local db = Store.DB()
+	return db and db.settings.minAuction or 0
+end
+
 -- The options for one of `item`, best first:
---   { { how = "auction" | "vendor" | "craft", value, recipe }, ... }
+--   { { how = "auction" | "vendor" | "craft", value, recipe, price, cheap }, ... }
 -- with .best the first. Crafting counts recipes one of your characters knows.
+-- The AH is only the best when its price is at least Advice.MinAuction() (or
+-- there's nothing else): selling cheap things there isn't worth the bother.
+-- It's still listed, marked .cheap.
 -- .learn is a recipe nobody knows yet (but the game has shown exists) that
 -- would get more from the item than any of those, if there is one:
 --   { recipe, value (per item), profit (per craft), cost (to learn, or nil), from }
@@ -117,7 +127,10 @@ function Advice.For(item, c)
 	local options = {}
 	if not bindsOnPickup(item) then
 		local price = AuctionatorSource.Price(item)
-		if price then options[#options + 1] = { how = "auction", value = price * (1 - AH_CUT) } end
+		if price then
+			options[#options + 1] = { how = "auction", value = price * (1 - AH_CUT), price = price,
+				cheap = price < Advice.MinAuction() or nil }
+		end
 	end
 	local sell = vendorPrice(item)
 	if sell then options[#options + 1] = { how = "vendor", value = sell } end
@@ -136,6 +149,12 @@ function Advice.For(item, c)
 	end
 	if bestCraft then options[#options + 1] = bestCraft end
 	table.sort(options, function(a, b) return a.value > b.value end)
+	for i, option in ipairs(options) do
+		if not option.cheap then
+			table.insert(options, 1, table.remove(options, i))
+			break
+		end
+	end
 	options.best = options[1]
 	if bestLearn and (not options.best or bestLearn.value > options.best.value) then
 		bestLearn.profit = c:Evaluate(bestLearn.recipe).profit

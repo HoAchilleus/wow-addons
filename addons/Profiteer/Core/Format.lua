@@ -17,6 +17,21 @@ function Format.Money(copper)
 	return sign .. table.concat(parts, " ")
 end
 
+-- The other way: "1g 50s", "1g50s", "75c" -> copper. A plain number is
+-- silver ("10" -> 1000). Nil if it can't be read.
+function Format.ParseMoney(text)
+	text = (text or ""):lower():gsub("%s+", "")
+	if text == "" then return nil end
+	if text:match("^%d+$") then return tonumber(text) * 100 end
+	local copper = 0
+	local rest = text:gsub("(%d+)([gsc])", function(n, unit)
+		copper = copper + tonumber(n) * ({ g = 10000, s = 100, c = 1 })[unit]
+		return ""
+	end)
+	if rest ~= "" then return nil end
+	return copper
+end
+
 -- 169200 -> "1d 23h"; 3600 -> "1h"; 600 -> "10m"
 function Format.Duration(seconds)
 	local days, hours = math.floor(seconds / 86400), math.floor(seconds / 3600) % 24
