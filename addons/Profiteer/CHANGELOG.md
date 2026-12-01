@@ -8,6 +8,8 @@ All notable changes to Profiteer. The format follows
 
 ### Changed
 
+- The profit tag in the profession window no longer overlaps long recipe
+  names: the name is cut short ("...") to end before the tag.
 - Losses on item tooltips are red: a craft worth less than nothing, a craft's
   edge below selling ("-5% vs AH"), and a recipe to learn whose craft loses money.
 

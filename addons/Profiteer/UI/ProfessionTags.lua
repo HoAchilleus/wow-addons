@@ -38,17 +38,46 @@ local function recipeOf(elementData)
 	return info and info.recipeID
 end
 
+local TAG_INSET = 6   -- from the row's right edge
+local GAP = 6         -- between the recipe's name (and its craftable count) and the tag
+
+-- How far the row's name starts from the row's left edge.
+local function labelOffset(row, label)
+	local rowLeft, labelLeft = row:GetLeft(), label:GetLeft()
+	if rowLeft and labelLeft then return labelLeft - rowLeft end
+	local _, _, _, x = label:GetPoint(1)
+	return type(x) == "number" and x or nil
+end
+
+-- The game sizes a recipe's name to the row, so a long one runs under the
+-- tag: narrows it to end before the tag, and its craftable count ("[5]",
+-- drawn after the name) too. The game cuts names that don't fit with "...".
+local function makeRoom(row)
+	local label, tagString = row.Label, row.ProfiteerTag
+	if not (label and label.GetStringWidth and tagString and tagString:IsShown()) then return end
+	local offset, rowWidth = labelOffset(row, label), row:GetWidth()
+	if not (offset and rowWidth and rowWidth > 0) then return end
+	local count = row.Count
+	local countWidth = count and count:IsShown() and count.GetStringWidth and count:GetStringWidth() or 0
+	local room = rowWidth - offset - countWidth - tagString:GetStringWidth() - TAG_INSET - GAP
+	if label:GetStringWidth() > room then
+		label:SetWordWrap(false)
+		label:SetWidth(math.max(room, 1))
+	end
+end
+
 -- Puts (or clears) the tag on one row of the recipe list.
 local function tag(row, elementData)
 	local text = ProfessionTags.Text(recipeOf(elementData))
 	if not row.ProfiteerTag then
 		if not text then return end
 		row.ProfiteerTag = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		row.ProfiteerTag:SetPoint("RIGHT", -6, 0)
+		row.ProfiteerTag:SetPoint("RIGHT", -TAG_INSET, 0)
 		row.ProfiteerTag:SetJustifyH("RIGHT")
 	end
 	row.ProfiteerTag:SetText(text or "")
 	row.ProfiteerTag:SetShown(text ~= nil)
+	makeRoom(row)
 end
 
 local function scrollBox()

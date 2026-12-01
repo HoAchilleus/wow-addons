@@ -75,6 +75,30 @@ describe("Profiteer profession tags", function()
 		assert.matches("UI%-SilverIcon", row.ProfiteerTag:GetText())     -- coins
 	end)
 
+	it("narrows a long recipe name so it ends before the tag", function()
+		-- A 200-wide row; the game's name starts 20 in and is sized to the row.
+		local frame = wow.newFrame()
+		frame:_SetRect(0, 200, 20, 0)
+		frame.Label = frame:CreateFontString()
+		frame.Label:_SetRect(20, 200, 20, 0)
+		frame.Label._stringWidth = 170
+		frame.Count = frame:CreateFontString()
+		frame.Count._stringWidth = 20                            -- "[5]" after the name
+		box.callback[2](box.callback[3], frame, recipeRow(ELIXIR))
+		-- The tag reads "1s 36c" with coin icons: 4 characters and 2 icons, 48 wide.
+		assert.are.equal(48, frame.ProfiteerTag:GetStringWidth())
+		assert.are.equal(200 - 20 - 20 - 48 - 6 - 6, frame.Label._width)
+		assert.is_false(frame.Label._wordWrap)
+
+		local short = wow.newFrame()                           -- a short name is left alone
+		short:_SetRect(0, 200, 20, 0)
+		short.Label = short:CreateFontString()
+		short.Label:_SetRect(20, 200, 20, 0)
+		short.Label._stringWidth = 60
+		box.callback[2](box.callback[3], short, recipeRow(ELIXIR))
+		assert.are.equal(0, short.Label._width)
+	end)
+
 	it("leaves category rows alone, and clears a reused row", function()
 		local row = show(categoryRow())
 		assert.is_nil(row.ProfiteerTag)

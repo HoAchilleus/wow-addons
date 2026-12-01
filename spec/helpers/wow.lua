@@ -80,6 +80,16 @@ function FontString:GetText() return self._text end
 function FontString:SetJustifyH(justify) self._justifyH = justify end
 function FontString:SetJustifyV(justify) self._justifyV = justify end
 function FontString:SetWordWrap(wrap) self._wordWrap = wrap end
+-- Tests can set _stringWidth; otherwise 6 per character shown, 12 per icon
+-- (colour codes take no room).
+function FontString:GetStringWidth()
+	if self._stringWidth then return self._stringWidth end
+	local text = self._text or ""
+	local icons
+	text, icons = text:gsub("|T.-|t", "")
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	return #text * 6 + icons * 12
+end
 function FontString:SetFontObject(font) self._font = font end
 function FontString:SetTextColor(r, g, b, a) self._textColor = { r, g, b, a } end
 
