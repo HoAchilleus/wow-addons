@@ -193,6 +193,10 @@ Over a stack, hold **Shift** to see what the whole stack brings (the tooltip
 says so when there's a stack). The game's own "Sell Price" line is left off, as
 the vendor price is in Profiteer's lines. `/pf tooltip` turns all of this off.
 
+Things too cheap to bother listing aren't sent to the AH: under 10s each, the
+advice is a vendor or a craft instead, and the AH line says "under 10s".
+`/pf minah 25s` changes the amount (a plain number is silver; `0` turns it off).
+
 ### Sell timing
 
 Item tooltips also say whether now is a good time to sell, for what the
