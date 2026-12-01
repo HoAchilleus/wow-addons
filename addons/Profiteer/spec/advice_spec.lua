@@ -13,7 +13,7 @@ describe("Profiteer advice", function()
 		local tooltip = { lines = {} }
 		function tooltip.AddDoubleLine(_, left, right)
 			tooltip.raw = right
-			tooltip.lines[#tooltip.lines + 1] = left .. " = " .. ns.Format.Plain(right)
+			tooltip.lines[#tooltip.lines + 1] = ns.Format.Plain(left) .. " = " .. ns.Format.Plain(right)
 		end
 		return tooltip
 	end
@@ -94,6 +94,28 @@ describe("Profiteer advice", function()
 				"  Vendor = 20c",
 			}, GameTooltip.lines)
 			assert.matches("^20|TInterface\\MoneyFrame\\UI%-CopperIcon", GameTooltip.raw)   -- drawn as coins
+		end)
+
+		it("suggests a recipe nobody knows when it would do better, with its cost and profit", function()
+			ns.Seen.Mark(ELIXIR, "trainer", ns.Store.Today())   -- the game has shown it exists
+			ns.Store.Recipe(ELIXIR).cost = 100                  -- 1s at the trainer
+			tooltipHook(GameTooltip, { id = EARTHROOT })
+			assert.are.same({
+				"Profiteer: AH, after cut = 57c",
+				"  Vendor = 20c",
+				"  Learn Minor Troll's Blood Elixir = 88c",
+				"    recipe 1s, 56c profit a craft = ",   -- Earthroot at 60c here
+			}, GameTooltip.lines)
+		end)
+
+		it("doesn't suggest recipes that aren't better, known, or seen in the game", function()
+			assert.is_nil(ns.Advice.For(EARTHROOT).learn)       -- not seen: may not exist
+			ns.Seen.Mark(ELIXIR, "trainer", ns.Store.Today())
+			prices[EARTHROOT] = 500                             -- selling beats crafting now
+			assert.is_nil(ns.Advice.For(EARTHROOT).learn)
+			prices[EARTHROOT] = 60
+			know(ELIXIR)                                        -- known: it's a craft option instead
+			assert.is_nil(ns.Advice.For(EARTHROOT).learn)
 		end)
 
 		it("leaves other tooltips, and items without prices, alone", function()

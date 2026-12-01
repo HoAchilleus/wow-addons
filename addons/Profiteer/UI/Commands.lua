@@ -171,6 +171,14 @@ function Commands.tooltip()
 	end
 end
 
+function Commands.tags()
+	if ns.ProfessionTags.Toggle() then
+		say("Profit in the profession window: on.")
+	else
+		say("Profit in the profession window: off. /pf tags turns it back on.")
+	end
+end
+
 function Commands.show()
 	ns.Browser.Toggle()
 end
@@ -185,6 +193,7 @@ function Commands.help()
 	say("/pf scan - read the open profession window again")
 	say("/pf minimap - hide or show the minimap button")
 	say("/pf tooltip - turn advice on item tooltips off or on")
+	say("/pf tags - turn profit in the profession window off or on")
 end
 
 function Commands.Run(msg)

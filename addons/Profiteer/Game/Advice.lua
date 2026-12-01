@@ -58,6 +58,9 @@ end
 -- The options for one of `item`, best first:
 --   { { how = "auction" | "vendor" | "craft", value, recipe }, ... }
 -- with .best the first. Crafting counts recipes one of your characters knows.
+-- .learn is a recipe nobody knows yet (but the game has shown exists) that
+-- would get more from the item than any of those, if there is one:
+--   { recipe, value (per item), profit (per craft), cost (to learn, or nil), from }
 function Advice.For(item, c)
 	c = c or Advice.Calculator()
 	local options = {}
@@ -67,17 +70,25 @@ function Advice.For(item, c)
 	end
 	local sell = vendorPrice(item)
 	if sell then options[#options + 1] = { how = "vendor", value = sell } end
-	local bestCraft
+	local bestCraft, bestLearn
 	for _, recipe in ipairs(Recipes.UsedIn(item)) do
-		if Seen.KnownByAnyone(recipe.spell) then
+		local known = Seen.KnownByAnyone(recipe.spell)
+		if known or Seen.IsSeen(recipe.spell) then
 			local value = craftValue(c, recipe, item)
-			if value and (not bestCraft or value > bestCraft.value) then
+			if value and known and (not bestCraft or value > bestCraft.value) then
 				bestCraft = { how = "craft", value = value, recipe = recipe }
+			elseif value and not known and (not bestLearn or value > bestLearn.value) then
+				bestLearn = { recipe = recipe, value = value }
 			end
 		end
 	end
 	if bestCraft then options[#options + 1] = bestCraft end
 	table.sort(options, function(a, b) return a.value > b.value end)
 	options.best = options[1]
+	if bestLearn and (not options.best or bestLearn.value > options.best.value) then
+		bestLearn.profit = c:Evaluate(bestLearn.recipe).profit
+		bestLearn.cost, bestLearn.from = Prices.LearnCost(bestLearn.recipe)
+		options.learn = bestLearn
+	end
 	return options
 end

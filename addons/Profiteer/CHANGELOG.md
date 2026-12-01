@@ -60,6 +60,11 @@ All notable changes to Profiteer. The format follows
 - Ctrl+P opens the profit browser (set at first login if the key is free; change it
   under Key Bindings, AddOns).
 
+- Profit a craft against each recipe in the game's profession window. `/pf tags`
+  turns it off.
+- Item tooltips suggest a recipe nobody knows yet when it would get more from
+  the item, with what learning it costs and its profit a craft.
+
 ### Fixed
 
 - The window's close button works in combat.

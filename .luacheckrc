@@ -41,6 +41,7 @@ files["addons/Profiteer/**/*.lua"] = {
 		"Profiteer_ToggleBrowser", "BINDING_HEADER_PROFITEER", "BINDING_NAME_PROFITEER_TOGGLE" },
 	read_globals = {
 		"GetBindingKey", "GetBindingAction", "SetBinding", "SaveBindings", "GetCurrentBindingSet",
+		"ProfessionsFrame", "ScrollBoxListMixin",
 		"tinsert", "UISpecialFrames", "GameTooltip", "ItemRefTooltip", "TooltipDataProcessor", "Minimap",
 		"GetCursorPosition", "geterrorhandler", "GetTime", "C_AuctionHouse",
 		"GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "BuyMerchantItem", "MerchantFrame",

@@ -140,7 +140,22 @@ Profiteer: Craft Arcanite Bar        22g
 
 Crafting counts recipes one of your characters knows: what the craft sells
 for, less the other reagents' cost, for each one of this item it uses.
-Bind-on-pickup items aren't offered for the AH. `/pf tooltip` turns it off.
+Bind-on-pickup items aren't offered for the AH. If a recipe nobody knows yet
+(but the game has shown exists) would get more from the item, it's suggested
+too, with what learning it costs and its profit a craft:
+
+```
+  Learn Arcanite Bar                 30g
+    recipe 50g, 12g profit a craft
+```
+
+`/pf tooltip` turns it off.
+
+### Profession window
+
+Each recipe in the game's profession window shows its profit a craft at the
+right of its row, green or red, at current prices (`?` when a price is
+missing). `/pf tags` turns it off.
 
 ### Which recipes are real
 
@@ -168,7 +183,7 @@ ones above it.
 | `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content). |
 | `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `Advice` (the best use of an item). |
 | `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger). |
-| `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `Commands` (`/pf`). |
+| `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `ProfessionTags` (profit in the profession window), `KeyBinding` (Ctrl+P), `Commands` (`/pf`). |
 
 Modules announce changes on the bus (`PROFITEER_PRICES_UPDATED`,
 `PROFITEER_LEDGER_UPDATED`) rather than calling the window, which listens and
