@@ -195,7 +195,11 @@ the vendor price is in Profiteer's lines. `/pf tooltip` turns all of this off.
 
 Things too cheap to bother listing aren't sent to the AH: under 10s each, the
 advice is a vendor or a craft instead, and the AH line says "under 10s".
-`/pf minah 25s` changes the amount (a plain number is silver; `0` turns it off).
+Set the amount in Options > AddOns > Profiteer (or `/pf minah 25s`; a plain
+number is silver, and `0` turns it off).
+
+That settings page (`/pf settings` opens it) also turns the tooltip advice,
+the profession window's profit tags and the minimap button on and off.
 
 ### Sell timing
 
@@ -290,7 +294,7 @@ ones above it.
 | `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content), `Timing` (sell-timing patterns), `Flips` (is it a deal). |
 | `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `MarketTiming` (when to sell), `Flipping` (deals on the AH), `Advice` (the best use of an item). |
 | `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger), `Graph` (Graph), `FlipList` (Flips). |
-| `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Chart` (the bar chart), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `ProfessionTags` (profit in the profession window), `KeyBinding` (Ctrl+P), `Commands` (`/pf`). |
+| `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Chart` (the bar chart), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `ProfessionTags` (profit in the profession window), `Options` (the page in the game's settings), `KeyBinding` (Ctrl+P), `Commands` (`/pf`). |
 
 Modules announce changes on the bus (`PROFITEER_PRICES_UPDATED`,
 `PROFITEER_LEDGER_UPDATED`) rather than calling the window, which listens and

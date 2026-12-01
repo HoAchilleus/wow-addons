@@ -52,5 +52,6 @@ UI\Browser.lua
 UI\MinimapButton.lua
 UI\Tooltip.lua
 UI\ProfessionTags.lua
+UI\Options.lua
 UI\KeyBinding.lua
 UI\Commands.lua

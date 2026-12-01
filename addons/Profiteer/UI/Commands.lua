@@ -197,6 +197,11 @@ function Commands.minah(args)
 	end
 end
 
+-- /pf settings: Profiteer's page in the game's settings.
+function Commands.settings()
+	if not ns.Options.Open() then say("The game's settings window isn't available.") end
+end
+
 function Commands.show()
 	ns.Browser.Toggle()
 end
@@ -213,6 +218,7 @@ function Commands.help()
 	say("/pf tooltip - turn advice on item tooltips off or on")
 	say("/pf tags - turn profit in the profession window off or on")
 	say("/pf minah [amount] - the lowest AH price worth listing at (e.g. 10s; 0 for off)")
+	say("/pf settings - Profiteer's settings (also in Options > AddOns)")
 end
 
 function Commands.Run(msg)

@@ -8,6 +8,9 @@ All notable changes to Profiteer. The format follows
 
 ### Changed
 
+- A Profiteer page in the game's settings (Options > AddOns, or `/pf settings`):
+  the lowest AH price worth listing at, as a slider, and the tooltip advice,
+  profit tags and minimap button as checkboxes.
 - Tooltips don't advise the AH for items under 10s each (`/pf minah` changes
   it): a vendor or a craft instead, with the AH line marked "under 10s".
 - Hovering a column header, or a figure in the details panel, says in a few
