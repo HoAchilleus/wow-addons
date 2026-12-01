@@ -8,6 +8,8 @@ All notable changes to Profiteer. The format follows
 
 ### Changed
 
+- Item tooltips in the profession window (a recipe's reagents and what it
+  makes) get Profiteer's advice too.
 - The profit tag in the profession window no longer overlaps long recipe
   names: the name is cut short ("...") to end before the tag.
 - Losses on item tooltips are red: a craft worth less than nothing, a craft's

@@ -148,6 +148,18 @@ local function itemFromLink(link)
 	return link and tonumber(link:match("item:(%d+)"))
 end
 
+-- The item a tooltip shows. The tooltip's own data names it for most, but
+-- not all: for a reagent in the profession window it's about the recipe. So
+-- ask the tooltip which item it displays first, as other addons do.
+local function itemOf(tooltip, data)
+	if TooltipUtil and TooltipUtil.GetDisplayedItem then
+		local ok, _, link = pcall(TooltipUtil.GetDisplayedItem, tooltip)
+		local item = ok and itemFromLink(link)
+		if item then return item end
+	end
+	return itemFromLink(data and data.hyperlink) or (data and data.id)
+end
+
 -- Only the main tooltips: not the comparison ones beside them.
 local function wanted(tooltip)
 	return tooltip == GameTooltip or tooltip == ItemRefTooltip
@@ -157,7 +169,7 @@ function Tooltip.Init()
 	local processor = TooltipDataProcessor
 	if processor and processor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
 		processor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-			if wanted(tooltip) then add(tooltip, data and data.id) end
+			if wanted(tooltip) then add(tooltip, itemOf(tooltip, data)) end
 		end)
 		-- Leave the game's "Sell Price" line off: the vendor price is in ours.
 		local lineTypes = Enum.TooltipDataLineType

@@ -192,6 +192,15 @@ describe("Profiteer advice", function()
 			assert.is_nil(ns.Advice.For(EARTHROOT).learn)
 		end)
 
+		it("finds the item a profession window reagent shows, whose data is about the recipe", function()
+			wow.track("TooltipUtil")
+			_G.TooltipUtil = { GetDisplayedItem = function()
+				return "Earthroot", "|cffffffff|Hitem:" .. EARTHROOT .. "::::::::60:::::|h[Earthroot]|h|r"
+			end }
+			tooltipHook(GameTooltip, { id = ELIXIR })               -- the recipe's ID, not the item's
+			assert.are.equal("Profiteer: AH, after cut = 57c", GameTooltip.lines[1])
+		end)
+
 		it("hints at the stack's worth, and shows it while Shift is held", function()
 			GameTooltip.owner = { count = 20 }
 			tooltipHook(GameTooltip, { id = EARTHROOT })
