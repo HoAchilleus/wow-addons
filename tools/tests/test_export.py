@@ -175,6 +175,21 @@ def test_exporting_again_adds_only_whats_new_and_keeps_old_history(wtf, tmp_path
     assert rows(out, "SELECT COUNT(*) FROM characters") == [(1,)]   # current state: replaced, not added
 
 
+def test_exporting_again_picks_up_a_corrected_transaction(wtf, tmp_path):
+    out = tmp_path / "p.sqlite"
+    export.export(out, export.find_saved_variables(wtf))
+    path = wtf / "Account" / "MYACCOUNT" / "SavedVariables" / "Profiteer.lua"
+    # The learned recipe turns out to have dropped: no cash cost, from farming.
+    text = path.read_text(encoding="utf-8")
+    text = text.replace('["money"] = -100, ["cash"] = 100, ["value"] = 100, ["spell"] = 3170, ["src"] = "trainer"',
+                        '["money"] = -100, ["cash"] = 0, ["value"] = 100, ["spell"] = 3170, ["src"] = "farmed"')
+    path.write_text(text, encoding="utf-8")
+    report = export.export(out, export.find_saved_variables(wtf))
+    assert report["new_events"] == 0
+    assert rows(out, "SELECT cash, src FROM events WHERE kind = 'learn'") == [(0.0, "farmed")]
+    assert rows(out, "SELECT COUNT(*) FROM event_sources") == [(2,)]   # a sale's sources aren't doubled
+
+
 def test_says_how_to_get_saved_variables_when_there_are_none(tmp_path, capsys):
     (tmp_path / "Account").mkdir()
     assert export.main(["--wtf", str(tmp_path), "--out", str(tmp_path / "p.sqlite")]) == 1

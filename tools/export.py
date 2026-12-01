@@ -187,7 +187,8 @@ def profits(event: dict) -> tuple[float | None, float | None]:
 
 
 def export_events(db: sqlite3.Connection, account: str, ledger: dict) -> int:
-    """Adds transactions not already there. Returns how many were new."""
+    """Adds transactions not already there, and refreshes those that are.
+    Returns how many were new."""
     new = 0
     for e in as_list(ledger.get("events", {})):
         ts = int(e.get("t", 0))
@@ -195,17 +196,25 @@ def export_events(db: sqlite3.Connection, account: str, ledger: dict) -> int:
                                         e.get("money"), e.get("spell")))
         cash_profit, craft_profit = profits(e)
         day = (datetime.fromtimestamp(ts).date() - DAY_ZERO).days
-        cursor = db.execute(
-            "INSERT OR IGNORE INTO events (key, account, ts, time, day, date, who, kind, item, n, money, cash, value,"
-            " estimated, spell, src, recipe_item, cash_profit, craft_profit)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (key, account, ts, time_text(ts), day, day_date(day), e.get("who"), e.get("kind"), e.get("item"),
-             e.get("n"), e.get("money"), e.get("cash"), e.get("value"), 1 if e.get("est") else 0, e.get("spell"),
-             e.get("src"), e.get("recipeItem"), cash_profit, craft_profit))
-        if cursor.rowcount != 1:
-            continue
-        new += 1
-        event_id = cursor.lastrowid
+        row = (account, ts, time_text(ts), day, day_date(day), e.get("who"), e.get("kind"), e.get("item"),
+               e.get("n"), e.get("money"), e.get("cash"), e.get("value"), 1 if e.get("est") else 0, e.get("spell"),
+               e.get("src"), e.get("recipeItem"), cash_profit, craft_profit)
+        existing = db.execute("SELECT id FROM events WHERE key = ?", (key,)).fetchone()
+        if existing:
+            # Already exported: refresh it, in case it was changed since (corrected by hand, say).
+            event_id = existing[0]
+            db.execute(
+                "UPDATE events SET account = ?, ts = ?, time = ?, day = ?, date = ?, who = ?, kind = ?, item = ?,"
+                " n = ?, money = ?, cash = ?, value = ?, estimated = ?, spell = ?, src = ?, recipe_item = ?,"
+                " cash_profit = ?, craft_profit = ? WHERE id = ?", (*row, event_id))
+            db.execute("DELETE FROM event_sources WHERE event_id = ?", (event_id,))
+            db.execute("DELETE FROM event_recipes WHERE event_id = ?", (event_id,))
+        else:
+            event_id = db.execute(
+                "INSERT INTO events (key, account, ts, time, day, date, who, kind, item, n, money, cash, value,"
+                " estimated, spell, src, recipe_item, cash_profit, craft_profit)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (key, *row)).lastrowid
+            new += 1
         for src, n in (e.get("from") or {}).items():
             db.execute("INSERT INTO event_sources VALUES (?, ?, ?)", (event_id, src, n))
         for spell, part in (e.get("spells") or {}).items():
