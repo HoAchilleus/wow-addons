@@ -2,7 +2,7 @@
 -- sections of rows with the label on the left and the value on the right,
 -- so the numbers line up and stand out.
 local _, ns = ...
-local Format, Widgets = ns.Format, ns.Widgets
+local Format, Widgets, Glossary = ns.Format, ns.Widgets, ns.Glossary
 
 local DetailsPanel = {}
 DetailsPanel.__index = DetailsPanel
@@ -50,6 +50,7 @@ function DetailsPanel:Line(i)
 	line.rule:SetPoint("BOTTOMLEFT", 0, 2)
 	line.rule:SetPoint("BOTTOMRIGHT", 0, 2)
 	line.rule:SetColorTexture(1, 0.82, 0, 0.25)
+	Widgets.Explain(line)   -- what a row's figure means, for those the glossary knows
 	self.lines[i] = line
 	return line
 end
@@ -69,6 +70,8 @@ function DetailsPanel:Show(sheet)
 		line:ClearAllPoints()
 		line:SetPoint("TOPLEFT", 0, y)
 		line:SetPoint("TOPRIGHT", 0, y)
+		line.tipTitle = entry.kind == "row" and entry.label or nil
+		line.tip = entry.kind == "row" and Glossary.Explain(entry.label, self.view) or nil
 		line.rule:SetShown(entry.kind == "header")
 		line.value:SetShown(entry.kind == "row")
 		line.note:SetShown(entry.kind == "row" and entry.note ~= nil)

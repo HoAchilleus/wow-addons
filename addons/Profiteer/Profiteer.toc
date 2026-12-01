@@ -17,6 +17,7 @@ Data\Patches.lua
 Core\Events.lua
 Core\Batches.lua
 Core\Format.lua
+Core\Glossary.lua
 Core\Store.lua
 
 Model\Recipes.lua

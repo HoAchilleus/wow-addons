@@ -7,6 +7,7 @@ local RecipeList, LedgerView, Prices, Columns, Widgets, DetailsPanel, Auctionato
 	ns.RecipeList, ns.LedgerView, ns.Prices, ns.Columns, ns.Widgets, ns.DetailsPanel, ns.AuctionatorSource,
 	ns.Store, ns.Events, ns.Sheet
 local Graph, Chart, FlipList, Flipping = ns.Graph, ns.Chart, ns.FlipList, ns.Flipping
+local Glossary = ns.Glossary
 
 local Browser = {}
 ns.Browser = Browser
@@ -162,6 +163,7 @@ local function updateControls()
 end
 
 local function drawDetails()
+	details.view = currentView()
 	local row = state.selected
 	if state.tab == "ledger" then
 		details:Show(row and LedgerView.Details(row, state) or LedgerView.Summary(state))
@@ -192,6 +194,7 @@ local function layoutColumns(cols)
 			local arrow = state.sort == col.key and (sortedAscending(col.key) and " ^" or " v") or ""
 			header.label:SetText(col.title .. arrow)
 			header.key = col.key
+			header.tipTitle, header.tip = col.title, Glossary.Explain(col.title, currentView())
 		end
 		for _, button in ipairs(rows) do
 			local cell = button.cells[i]
@@ -267,6 +270,7 @@ local VIEWS = { events = LedgerView.Events, items = LedgerView.Items, recipes = 
 local function drawGraph()
 	local series = Graph.Series(state.series, state.graphPeriod)
 	chart:Draw(series)
+	details.view = "graph"
 	details:Show(Graph.Summary(series, state.graphPeriod))
 	footer:SetText(string.format("%s, %d days. Hover a bar for its day.", series.text, #series.days))
 end
@@ -475,6 +479,7 @@ local function buildTable()
 			save()
 			resort()
 		end)
+		Widgets.Explain(header)
 		headers[i] = header
 	end
 

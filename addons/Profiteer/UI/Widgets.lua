@@ -12,6 +12,27 @@ function Widgets.Text(parent, font, justify)
 	return fs
 end
 
+-- Shows `frame.tip` (if set) in a tooltip while the mouse is over `frame`,
+-- titled `frame.tipTitle`. Plain frames start taking the mouse's movement
+-- (not its clicks, where the game allows).
+function Widgets.Explain(frame)
+	if frame.SetMouseMotionEnabled then
+		frame:SetMouseMotionEnabled(true)
+	elseif frame.EnableMouse then
+		frame:EnableMouse(true)
+	end
+	frame:HookScript("OnEnter", function(self)
+		if not (self.tip and GameTooltip) then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(self.tipTitle or "", 1, 0.82, 0)
+		GameTooltip:AddLine(self.tip, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	frame:HookScript("OnLeave", function(self)
+		if self.tip and GameTooltip then GameTooltip:Hide() end
+	end)
+end
+
 function Widgets.Button(parent, width, label, onClick)
 	local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	button:SetSize(width, 22)

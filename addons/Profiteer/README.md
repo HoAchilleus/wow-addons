@@ -282,7 +282,7 @@ ones above it.
 | Folder   | What's in it |
 | -------- | ------------ |
 | `Data/`  | The generated recipe and item data (`tools/recipes.py`), and `Patches.lua`, the scheduled patches, kept by hand. |
-| `Core/`  | `Events`: the event bus every module wires itself to (an error in one listener doesn't stop the rest). `Batches`: runs long jobs over thousands of items a slice per frame, in a shared time budget, so the game doesn't stall. `Store`: the saved variables and their upgrades. `Format`: money, durations, colours. |
+| `Core/`  | `Events`: the event bus every module wires itself to (an error in one listener doesn't stop the rest). `Batches`: runs long jobs over thousands of items a slice per frame, in a shared time budget, so the game doesn't stall. `Store`: the saved variables and their upgrades. `Format`: money, durations, colours. `Glossary`: what each column and figure means, for hover tooltips. |
 | `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content), `Timing` (sell-timing patterns), `Flips` (is it a deal). |
 | `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `MarketTiming` (when to sell), `Flipping` (deals on the AH), `Advice` (the best use of an item). |
 | `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger), `Graph` (Graph), `FlipList` (Flips). |

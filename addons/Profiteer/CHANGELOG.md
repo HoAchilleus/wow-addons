@@ -8,6 +8,8 @@ All notable changes to Profiteer. The format follows
 
 ### Changed
 
+- Hovering a column header, or a figure in the details panel, says in a few
+  words what it means (cash profit against craft profit, margin, listed...).
 - Item tooltips in the profession window (a recipe's reagents and what it
   makes) get Profiteer's advice too.
 - The profit tag in the profession window no longer overlaps long recipe

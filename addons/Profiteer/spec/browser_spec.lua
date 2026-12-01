@@ -251,6 +251,29 @@ describe("Profiteer browser", function()
 			assert.are.equal("Transactions", parts.buttons.view:GetText())
 		end)
 
+		it("explains the profit columns and figures on hover", function()
+			local shown = {}
+			wow.track("GameTooltip")
+			_G.GameTooltip = {
+				SetOwner = function() end, Show = function() end, Hide = function() shown = {} end,
+				SetText = function(_, text) shown[#shown + 1] = text end,
+				AddLine = function(_, text) shown[#shown + 1] = text end,
+			}
+			assert.are.equal("Cash profit", parts.headers[6].label:GetText())
+			parts.headers[6]:_RunScript("OnEnter")
+			assert.are.equal("Cash profit", shown[1])
+			assert.matches("Farmed mats count as free", shown[2])
+			parts.headers[6]:_RunScript("OnLeave")
+			assert.are.same({}, shown)
+
+			local line
+			for _, l in ipairs(parts.details.lines) do
+				if l.tipTitle == "Craft profit" then line = l end
+			end
+			line:_RunScript("OnEnter")                              -- the summary's figure
+			assert.matches("over selling the mats", shown[2])
+		end)
+
 		it("lists transactions newest first", function()
 			assert.are.equal("4 transactions", parts.footer:GetText())
 			assert.are.equal("When", parts.headers[1].label:GetText():gsub(" [v^]$", ""))
