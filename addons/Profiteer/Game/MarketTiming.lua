@@ -38,8 +38,15 @@ local function timingTable()
 	return realm.timing
 end
 
+-- The weekday (0 = Sunday) of a day. Days are consecutive, so it's the day
+-- plus a fixed offset, found once from the calendar (rather than asking it
+-- for every day of every item's history).
+local weekdayOffset
 function MarketTiming.Weekday(day)
-	return date("*t", Store.DayStart(day) + 43200).wday - 1
+	if not weekdayOffset then
+		weekdayOffset = (date("*t", Store.DayStart(0) + 43200).wday - 1) % 7
+	end
+	return (day + weekdayOffset) % 7
 end
 
 ---------------------------------------------------------------------------
@@ -52,7 +59,10 @@ local function dayOfDate(text)
 end
 
 -- Every patch: { day, name }, scheduled or seen as a new build, oldest first.
+-- Worked out once until something changes (MarketTiming.Forget).
+local patchCache
 function MarketTiming.Patches()
+	if patchCache then return patchCache end
 	local patches = {}
 	for _, patch in ipairs(ns.Data.Patches or {}) do
 		local day = dayOfDate(patch.date)
@@ -67,6 +77,7 @@ function MarketTiming.Patches()
 		end
 	end
 	table.sort(patches, function(a, b) return a.day < b.day end)
+	patchCache = patches
 	return patches
 end
 
@@ -86,6 +97,7 @@ function MarketTiming.RecordBuild()
 	local version, build = GetBuildInfo()
 	ProfiteerDB.builds = ProfiteerDB.builds or {}
 	ProfiteerDB.builds[Store.Today()] = version .. "." .. build
+	patchCache = nil
 end
 
 ---------------------------------------------------------------------------
@@ -110,6 +122,7 @@ function MarketTiming.RecordScan()
 		end
 	end
 	MarketTiming.Forget()
+	MarketTiming.Prepare()
 	return recorded
 end
 
@@ -117,10 +130,16 @@ end
 -- Patterns, per item and per group (cached until prices change)
 ---------------------------------------------------------------------------
 
+-- Items a frame when working out group patterns: about 4ms of work, measured
+-- on 7,600 items of real history (0.6s in one go, a visible stall).
+MarketTiming.BATCH = 50
+
 local itemCache, groupCache = {}, nil
+local generation = 0      -- bumped by Forget, so a build under way for old data stops
 
 function MarketTiming.Forget()
-	itemCache, groupCache = {}, nil
+	itemCache, groupCache, patchCache = {}, nil, nil
+	generation = generation + 1
 end
 
 -- Items of the same kind: the game's item class and subclass.
@@ -154,25 +173,48 @@ local function mergeInto(into, from)
 	for key, stat in pairs(from) do into[key] = Timing.Merge(into[key] or Timing.New(), stat) end
 end
 
--- Pooled patterns per group, built once from every item with a history.
-local function groups()
-	if groupCache then return groupCache end
-	groupCache = {}
+-- Works out the pooled patterns per group from every item with a history, a
+-- batch of items a frame so the game doesn't stall (thousands of items, each
+-- with up to a year of history). Started after each price sync; the first
+-- tooltip shown before it's done uses the item's own pattern alone.
+function MarketTiming.Prepare()
+	if groupCache then return end
+	local mine = generation
+	if MarketTiming.preparing == mine then return end
+	MarketTiming.preparing = mine
 	local history, timing = Store.History(), timingTable()
-	local items = {}
-	for item in pairs(history) do items[item] = true end
-	for item in pairs(timing) do items[item] = true end
-	for item in pairs(items) do
-		local key = groupOf(item)
-		if key then
-			local group = groupCache[key] or { slots = {}, weekdays = {} }
-			local p = itemPatterns(item)
-			mergeInto(group.slots, p.slots)
-			mergeInto(group.weekdays, p.weekdays)
-			groupCache[key] = group
+	local seen, items = {}, {}
+	for item in pairs(history) do seen[item] = true end
+	for item in pairs(timing) do seen[item] = true end
+	for item in pairs(seen) do items[#items + 1] = item end
+	local built, from = {}, 1
+	local function step()
+		if generation ~= mine then return end   -- the data changed: a newer build takes over
+		for i = from, math.min(from + MarketTiming.BATCH - 1, #items) do
+			local key = groupOf(items[i])
+			if key then
+				local group = built[key] or { slots = {}, weekdays = {} }
+				local p = itemPatterns(items[i])
+				mergeInto(group.slots, p.slots)
+				mergeInto(group.weekdays, p.weekdays)
+				built[key] = group
+			end
+		end
+		from = from + MarketTiming.BATCH
+		if from > #items then
+			groupCache, MarketTiming.preparing = built, nil
+		else
+			C_Timer.After(0, step)
 		end
 	end
-	return groupCache
+	C_Timer.After(0, step)
+end
+
+-- The pooled patterns per group, or {} while they're still being worked out.
+local function groups()
+	if groupCache then return groupCache end
+	MarketTiming.Prepare()
+	return {}
 end
 
 -- What's known about when an item sells high or low:
@@ -268,7 +310,12 @@ function MarketTiming.PatchNote()
 end
 
 Events.On("PLAYER_LOGIN", MarketTiming.RecordBuild)
-Events.On(Events.PRICES_UPDATED, MarketTiming.Forget)
+-- New prices: forget the old patterns and work out the new ones in the
+-- background, ready before they're needed.
+Events.On(Events.PRICES_UPDATED, function()
+	MarketTiming.Forget()
+	MarketTiming.Prepare()
+end)
 Events.On("PLAYER_LOGIN", function()
 	-- Auctionator sets up its events at login too; wait a moment for it.
 	C_Timer.After(5, function() AuctionatorSource.OnFullScan(MarketTiming.RecordScan) end)

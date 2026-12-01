@@ -220,8 +220,36 @@ describe("Profiteer sell timing", function()
 		history(HERB, 35, onWeekday(best, 2400, 2000))
 		ns.Store.History()[OTHER_HERB] = { [today - 1] = "1200:1200:" }   -- one day: not enough alone
 		ns.MarketTiming.Forget()
+		ns.MarketTiming.Prepare()
+		while wow.runTimers() > 0 do end                          -- the group patterns, worked out
 		local line = ns.MarketTiming.Line(OTHER_HERB)
 		assert.are.equal("wait", line.kind)
+	end)
+
+	it("works out group patterns a batch a frame, without holding up a tooltip", function()
+		local best = (todayWeekday + 3) % 7
+		history(HERB, 35, onWeekday(best, 2400, 2000))
+		ns.Store.History()[OTHER_HERB] = { [today - 1] = "1200:1200:" }
+		for item = 1, 50 do ns.Store.History()[100000 + item] = { [today - 1] = "5:5:" } end
+		ns.MarketTiming.BATCH = 10
+		ns.MarketTiming.Forget()
+		-- The first tooltip doesn't wait: the item's own pattern, alone, for now.
+		assert.are.equal("learning", ns.MarketTiming.Line(OTHER_HERB).kind)
+		local frames = 0
+		while wow.runTimers() > 0 do frames = frames + 1 end
+		assert.is_true(frames >= 5)                                -- 52 items, 10 a frame
+		assert.are.equal("wait", ns.MarketTiming.Line(OTHER_HERB).kind)
+	end)
+
+	it("starts again when prices change partway through", function()
+		history(HERB, 35, function() return 2000 end)
+		ns.MarketTiming.BATCH = 1
+		ns.MarketTiming.Forget()
+		ns.MarketTiming.Prepare()
+		wow.runTimers()                                            -- one batch in
+		ns.Events.Fire(ns.Events.PRICES_UPDATED)                   -- new prices: start over
+		while wow.runTimers() > 0 do end
+		assert.is_nil(ns.MarketTiming.preparing)                   -- finished, with the new data
 	end)
 
 	describe("patches", function()

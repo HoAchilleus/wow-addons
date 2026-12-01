@@ -85,6 +85,9 @@ All notable changes to Profiteer. The format follows
 
 ### Fixed
 
+- No more short freeze on the first item tooltip: the sell-timing patterns for
+  item groups are worked out in the background, 50 items a frame.
+
 - Tooltip advice no longer suggests a craft that would use up a mat you can't
   get more of when that mat is worth more elsewhere (sold, or in another recipe
   you know); the next best option shows instead. Mats you can buy count at
