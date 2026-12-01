@@ -6,6 +6,8 @@ All notable changes to Two Column Stats. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-01
+
 ### Fixed
 
 - The character window no longer ends up too narrow for the two columns when
