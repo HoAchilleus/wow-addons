@@ -15,6 +15,8 @@ addons/<Name>/          one addon: <Name>.toc, its Lua files, README, CHANGELOG
 addons/<Name>/spec/     its tests (busted), not shipped
 spec/helpers/           shared test helpers: a WoW API mock and an addon loader
 tools/release.py        checks, packages and uploads releases
+tools/recipes.py        builds Profiteer's recipe data from the game's tables
+tools/export.py         exports Profiteer's saved data to SQLite
 tools/tests/            tests for the release tooling (pytest)
 tools/docker/           the lint and test image, used locally and in CI
 scripts/                check.ps1 / check.sh (lint and test), link-addon.ps1

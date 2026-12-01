@@ -22,3 +22,6 @@ Thumbs.db
 
 # Game data tables downloaded for tools/recipes.py
 tools/data/
+
+# Exported Profiteer data (tools/export.py)
+/data/

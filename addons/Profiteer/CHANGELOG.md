@@ -71,6 +71,11 @@ All notable changes to Profiteer. The format follows
 - Hold Shift over a stack for what the whole stack brings; the game's own Sell
   Price line is left off tooltips, as Profiteer shows the vendor price.
 
+- `tools/export.py` exports everything to SQLite for analysis outside the game.
+
 ### Fixed
+
+- Gold sent by mail (to your other characters, say) counts as Mail, not Other.
+- Items sold to a vendor have their names recorded, for items Profiteer never saw looted.
 
 - The window's close button works in combat.

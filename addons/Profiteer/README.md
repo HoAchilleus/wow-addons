@@ -24,8 +24,8 @@ release workflow never uploads it. Install it with
 4. **Trade ledger** (recording): purchases, sales, expiries, crafts, farming
    and vendor trades on every character, with what each sale really made. See
    below.
-5. **History and analysis**: profit over time in the game (done: the Graph
-   tab); exported to SQLite for deeper analysis (to come).
+5. **History and analysis** (done): profit over time in the game (the Graph
+   tab), and everything exported to SQLite for deeper analysis (see below).
 
 ## Using it
 
@@ -182,6 +182,34 @@ trainers tell Profiteer the skill needed to learn each recipe.
 The window remembers where you dragged it and what it was showing (tab,
 filters, view and sort) between sessions. Close it with its close button,
 Escape, `/pf` or the £ button, in or out of combat.
+
+## Analysis outside the game
+
+`tools/export.py` copies everything Profiteer has saved, for every account,
+into a SQLite database, `data/profiteer.sqlite` (not committed):
+
+```powershell
+python tools/export.py
+```
+
+The game writes saved variables when you log out or `/reload`, so export after
+one of those. Each export adds to the database: transactions are never counted
+twice, and price days the addon has since dropped (after a year) stay. Open it
+with any SQLite tool (DB Browser for SQLite, `sqlite3`, Python...).
+
+| Table | What's in it |
+| ----- | ------------ |
+| `events` | Every transaction: when, who, what, how many, gold in or out, cost, and both profits on sales. |
+| `event_sources`, `event_recipes` | Where a sale's or craft's items came from, and the recipes that made them. |
+| `prices` | Daily AH prices per auction house: low, high, quantity listed. |
+| `money`, `gold` | Gold gained and spent per source per day; gold on all characters per day. |
+| `characters`, `known_recipes`, `lots`, `vendor_prices`, `recipe_status` | What's true now. |
+| `recipes`, `reagents`, `items`, `professions` | The game's data. |
+
+Views for the usual questions: `v_sales`, `v_profit_by_day`,
+`v_profit_by_item`, `v_recipe_payback` (learning cost against what each
+recipe's crafts made), `v_gold_by_source`. Money is in copper; `day` counts
+from 1 January 2020, as the addon does, and `date` is that day.
 
 ## Code layout
 
