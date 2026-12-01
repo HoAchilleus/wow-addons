@@ -225,10 +225,21 @@ describe("Profiteer sell timing", function()
 	end)
 
 	describe("patches", function()
-		it("warns of a scheduled patch coming up", function()
+		it("notes a scheduled patch coming up in the window, not on tooltips", function()
 			history(HERB, 35, function() return 2000 end)
 			ns.Data.Patches = { { date = os.date("%Y-%m-%d", NOW + 8 * 86400), name = "Raid release" } }
-			assert.matches(" · Raid release in 8 days$", ns.MarketTiming.Line(HERB).text)
+			assert.are.equal("average time", ns.MarketTiming.Line(HERB).text)
+			local note = "Raid release in 8 days (" .. os.date("%d %b", NOW + 8 * 86400) .. ")"
+			assert.are.equal(note, ns.MarketTiming.PatchNote())
+			SlashCmdList.PROFITEER("")
+			assert.are.equal(note, ns.Browser._Parts().patchNote:GetText())
+		end)
+
+		it("notes nothing with no patch near", function()
+			ns.Data.Patches = { { date = os.date("%Y-%m-%d", NOW + 30 * 86400), name = "Raid release" } }
+			assert.is_nil(ns.MarketTiming.PatchNote())
+			SlashCmdList.PROFITEER("")
+			assert.are.equal("", ns.Browser._Parts().patchNote:GetText())
 		end)
 
 		it("says prices are settling just after one", function()
@@ -236,6 +247,7 @@ describe("Profiteer sell timing", function()
 			ns.Data.Patches = { { date = os.date("%Y-%m-%d", NOW - 2 * 86400), name = "Raid release" } }
 			assert.are.same({ kind = "patch", text = "prices settling after Raid release (2 days ago)" },
 				ns.MarketTiming.Line(HERB))
+			assert.are.equal("Prices settling after Raid release (2 days ago)", ns.MarketTiming.PatchNote())
 		end)
 
 		it("doesn't learn from scans near a patch", function()

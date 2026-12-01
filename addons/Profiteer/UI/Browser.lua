@@ -38,7 +38,7 @@ Browser.state = state
 local SAVED = { "tab", "scope", "character", "profession", "profitableOnly", "period", "view", "items",
 	"soldOnly", "sort", "ascending", "series", "graphPeriod" }
 
-local frame, closeButton, rows, headers, details, footer, buttons, tabs, tableArea, chart
+local frame, closeButton, patchNote, rows, headers, details, footer, buttons, tabs, tableArea, chart
 local calc, list = nil, {}
 
 local function load()
@@ -275,6 +275,7 @@ end
 
 function Browser.Refresh(reprice)
 	if not frame then return end
+	patchNote:SetText(ns.MarketTiming.PatchNote() or "")
 	if showTableOrChart() then
 		save()
 		updateControls()
@@ -342,6 +343,9 @@ local function buildFrame()
 	local title = Widgets.Text(frame, "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", PAD, -PAD)
 	title:SetText("Profiteer")
+	-- A patch coming up, or prices settling after one.
+	patchNote = Widgets.Text(frame, "GameFontNormal")
+	patchNote:SetPoint("LEFT", title, "RIGHT", 16, 0)
 	-- The standard close button closes through HideUIPanel, which the game
 	-- blocks for addons in combat; hiding the window directly always works.
 	closeButton = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
@@ -536,7 +540,8 @@ end)
 -- For tests: the window's parts.
 function Browser._Parts()
 	return {
-		frame = frame, close = closeButton, rows = rows, headers = headers, details = details, footer = footer,
+		frame = frame, close = closeButton, patchNote = patchNote, rows = rows, headers = headers,
+		details = details, footer = footer,
 		chart = chart,
 		buttons = buttons, tabs = tabs,
 	}

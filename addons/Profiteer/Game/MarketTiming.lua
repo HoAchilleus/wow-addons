@@ -231,9 +231,6 @@ function MarketTiming.Line(item)
 		local daysTo = patch.day - today
 		if daysTo >= -MarketTiming.AFTER_PATCH and daysTo < 0 then
 			line = { kind = "patch", text = string.format("prices settling after %s (%d days ago)", patch.name, -daysTo) }
-		elseif daysTo >= 0 and daysTo <= MarketTiming.WARN_BEFORE then
-			notes[#notes + 1] = daysTo == 0 and (patch.name .. " today")
-				or string.format("%s in %d day%s", patch.name, daysTo, daysTo == 1 and "" or "s")
 		end
 	end
 
@@ -250,6 +247,24 @@ function MarketTiming.Line(item)
 	end
 	if #notes > 0 then line.text = line.text .. " · " .. table.concat(notes, " · ") end
 	return line
+end
+
+-- A note on a patch near today, for the browser window: one coming within
+-- two weeks ("Raid release in 8 days (9 Dec)"), or prices settling after one
+-- in the past week. Nil when there's none.
+function MarketTiming.PatchNote()
+	local today = Store.Today()
+	for _, patch in ipairs(MarketTiming.Patches()) do
+		local daysTo = patch.day - today
+		if daysTo >= 0 and daysTo <= MarketTiming.WARN_BEFORE then
+			local when = daysTo == 0 and "today" or daysTo == 1 and "tomorrow" or ("in " .. daysTo .. " days")
+			return string.format("%s %s (%s)", patch.name, when, date("%d %b", Store.DayStart(patch.day) + 43200))
+		elseif daysTo < 0 and daysTo >= -MarketTiming.AFTER_PATCH then
+			return string.format("Prices settling after %s (%d day%s ago)", patch.name, -daysTo,
+				daysTo == -1 and "" or "s")
+		end
+	end
+	return nil
 end
 
 Events.On("PLAYER_LOGIN", MarketTiming.RecordBuild)

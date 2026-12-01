@@ -80,6 +80,8 @@ All notable changes to Profiteer. The format follows
   account. The price history now covers everything Auctionator scans.
   The line is for what the best use sells: the item on the AH, or what the
   recommended craft makes; none when the best use is a vendor.
+- A craft on a tooltip shows how it compares with selling the item (`+2% vs AH`).
+- A patch coming up shows in the profit browser's title rather than on tooltips.
 
 ### Fixed
 

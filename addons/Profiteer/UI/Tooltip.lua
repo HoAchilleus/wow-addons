@@ -31,11 +31,23 @@ local function enabled()
 	return Store.DB() ~= nil and Store.Setting("tooltip")
 end
 
-local function describe(option)
+-- A craft's edge over selling the item the best way (AH or vendor):
+-- " (+2% vs AH)", or "" when there's no selling price to compare.
+local function edge(craft, options)
+	local sell
+	for _, option in ipairs(options) do
+		if option.how ~= "craft" and (not sell or option.value > sell.value) then sell = option end
+	end
+	if not sell or sell.value <= 0 then return "" end
+	local pct = math.floor((craft.value / sell.value - 1) * 100 + 0.5)
+	return string.format(" (%s%d%% vs %s)", pct >= 0 and "+" or "", pct, sell.how == "auction" and "AH" or "vendor")
+end
+
+local function describe(option, options)
 	if option.how == "auction" then return "AH, after cut" end
 	if option.how == "vendor" then return "Vendor" end
 	local item = Recipes.Item(option.recipe.item)
-	return "Craft " .. (item and item.name or "it")
+	return "Craft " .. (item and item.name or "it") .. edge(option, options)
 end
 
 -- The lines for a recipe worth learning: what it would get from the
@@ -77,9 +89,11 @@ function Tooltip.Lines(item, count, whole)
 	local lines = {}
 	local title = (whole and count > 1) and ("Profiteer (x" .. count .. ")") or "Profiteer"
 	if options.best then
-		lines[1] = { title .. ": " .. describe(options.best), Format.Money(options.best.value * times), GOLD, GREEN }
+		lines[1] = { title .. ": " .. describe(options.best, options), Format.Money(options.best.value * times),
+			GOLD, GREEN }
 		for i = 2, #options do
-			lines[#lines + 1] = { "  " .. describe(options[i]), Format.Money(options[i].value * times), GREY, WHITE }
+			lines[#lines + 1] = { "  " .. describe(options[i], options), Format.Money(options[i].value * times),
+				GREY, WHITE }
 		end
 	end
 	if options.learn then

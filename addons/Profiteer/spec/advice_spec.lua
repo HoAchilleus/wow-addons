@@ -148,7 +148,7 @@ describe("Profiteer advice", function()
 			know(ELIXIR)
 			tooltipHook(GameTooltip, { id = EARTHROOT })
 			assert.are.same({
-				"Profiteer: Craft Minor Troll's Blood Elixir = 88c",
+				"Profiteer: Craft Minor Troll's Blood Elixir (+54% vs AH) = 88c",   -- 88c against 57c
 				"  AH, after cut = 57c",
 				"  Vendor = 20c",
 			}, GameTooltip.lines)

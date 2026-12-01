@@ -143,7 +143,7 @@ running total or gold, where it stands and how it's changed).
 Item tooltips say what to do with the item, and what one brings each way:
 
 ```
-Profiteer: Craft Arcanite Bar        22g
+Profiteer: Craft Arcanite Bar (+120% vs AH)   22g
   AH, after cut                      10g
   Vendor                              1s
 ```
@@ -154,6 +154,7 @@ reagents count at what replacing them costs (on the AH, from a vendor, or
 crafted). One you can't get more of counts at its best use elsewhere (sold, or
 in another recipe you know), so a craft that would spend it gives way to the
 next best option when that use is worth more.
+A craft shows how it compares with selling the item the best way (`+2% vs AH`).
 Bind-on-pickup items aren't offered for the AH. If a recipe nobody knows yet
 (but the game has shown exists) would get more from the item, it's suggested
 too, with what learning it costs and its profit a craft:
@@ -176,7 +177,7 @@ option is a vendor, which pays the same whenever.
 
 ```
   Sell: good time, +18% vs usual
-  Sell Greater Arcane Elixir: wait, usually +20% on Thu · Raid release in 8 days
+  Sell Greater Arcane Elixir: wait, usually +20% on Thu
   Sell: average time · you sell most on Tue
   Sell: learning (9 of 14 days)
 ```
@@ -193,8 +194,8 @@ option is a vendor, which pays the same whenever.
   potions...); items with fewer than 3 listed are too jumpy to learn from.
 - **Your sales**: once you've sold an item 5 times, the day you sell it most.
 - **Patches**: the days around one are left out of the patterns, the line
-  warns when one's coming (two weeks ahead) and says when prices are still
-  settling after one (a week). Scheduled patches are listed by hand in
+  says when prices are still settling after one (a week), and the profit
+  browser's title shows one coming up (two weeks ahead). Scheduled patches are listed by hand in
   `Data/Patches.lua`; a new game build is noticed by itself.
 
 To learn all this, the price history now covers everything Auctionator scans,
