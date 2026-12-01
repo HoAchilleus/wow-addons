@@ -34,10 +34,12 @@ Game\Advice.lua
 
 Views\RecipeList.lua
 Views\LedgerView.lua
+Views\Graph.lua
 
 UI\Widgets.lua
 UI\Columns.lua
 UI\DetailsPanel.lua
+UI\Chart.lua
 UI\Browser.lua
 UI\MinimapButton.lua
 UI\Tooltip.lua

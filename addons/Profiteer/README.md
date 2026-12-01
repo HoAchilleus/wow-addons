@@ -24,8 +24,8 @@ release workflow never uploads it. Install it with
 4. **Trade ledger** (recording): purchases, sales, expiries, crafts, farming
    and vendor trades on every character, with what each sale really made. See
    below.
-5. **History and analysis**: daily price snapshots, profit over time, and which
-   crafts were good investments, both in the game and exported to SQLite.
+5. **History and analysis**: profit over time in the game (done: the Graph
+   tab); exported to SQLite for deeper analysis (to come).
 
 ## Using it
 
@@ -128,6 +128,16 @@ other ways (destroyed, quest turn-ins), stay in their batches; the gold side
 of trades, mail and AH deposits shows in Gold by source. Items you owned before Profiteer was
 recording are costed at the AH price when used, and marked as estimated.
 
+### Graph
+
+The **Graph** tab plots a value per day: **Profit per day** (cash profit from
+sales), **Profit, running total** (everything you've made so far), **Gold in
+and out per day** (every source: trades, quests, loot, repairs...) or **Gold on
+characters**. Pick 7, 30 or 90 days or all time. Bars are green for gains, red
+for losses, gold for amounts held; hover one for its day. The details panel
+gives the total, the average a day, and the best and worst days (or for a
+running total or gold, where it stands and how it's changed).
+
 ### Item tooltips
 
 Item tooltips say what to do with the item, and what one brings each way:
@@ -182,8 +192,8 @@ ones above it.
 | `Core/`  | `Events`: the event bus every module wires itself to (an error in one listener doesn't stop the rest). `Store`: the saved variables and their upgrades. `Format`: money, durations, colours. |
 | `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content). |
 | `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `Advice` (the best use of an item). |
-| `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger). |
-| `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `ProfessionTags` (profit in the profession window), `KeyBinding` (Ctrl+P), `Commands` (`/pf`). |
+| `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger), `Graph` (Graph). |
+| `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Chart` (the bar chart), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `ProfessionTags` (profit in the profession window), `KeyBinding` (Ctrl+P), `Commands` (`/pf`). |
 
 Modules announce changes on the bus (`PROFITEER_PRICES_UPDATED`,
 `PROFITEER_LEDGER_UPDATED`) rather than calling the window, which listens and

@@ -65,6 +65,9 @@ All notable changes to Profiteer. The format follows
 - Item tooltips suggest a recipe nobody knows yet when it would get more from
   the item, with what learning it costs and its profit a craft.
 
+- A Graph tab: profit per day, profit as a running total, gold in and out per
+  day, or gold on your characters, over 7, 30 or 90 days or all time.
+
 ### Fixed
 
 - The window's close button works in combat.

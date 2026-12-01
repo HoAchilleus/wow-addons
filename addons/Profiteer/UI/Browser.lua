@@ -6,6 +6,7 @@ local _, ns = ...
 local RecipeList, LedgerView, Prices, Columns, Widgets, DetailsPanel, AuctionatorSource, Store, Events, Sheet =
 	ns.RecipeList, ns.LedgerView, ns.Prices, ns.Columns, ns.Widgets, ns.DetailsPanel, ns.AuctionatorSource,
 	ns.Store, ns.Events, ns.Sheet
+local Graph, Chart = ns.Graph, ns.Chart
 
 local Browser = {}
 ns.Browser = Browser
@@ -21,6 +22,7 @@ local TABS = {
 	{ key = "crafts", title = "Crafts" },
 	{ key = "cooldowns", title = "Cooldowns" },
 	{ key = "ledger", title = "Ledger" },
+	{ key = "graph", title = "Graph" },
 }
 local SCOPE_TEXT = { seen = "Seen in game", known = "Known by any character", all = "All recipes" }
 
@@ -29,13 +31,14 @@ local SCOPE_TEXT = { seen = "Seen in game", known = "Known by any character", al
 local state = {
 	tab = "crafts", scope = "seen", character = nil, profession = nil, profitableOnly = false,
 	period = "7", view = "events", items = "all", soldOnly = false, sort = "profit", ascending = nil,
+	series = "profit", graphPeriod = "30",
 	search = "", offset = 0, selected = nil, cooldowns = false,
 }
 Browser.state = state
 local SAVED = { "tab", "scope", "character", "profession", "profitableOnly", "period", "view", "items",
-	"soldOnly", "sort", "ascending" }
+	"soldOnly", "sort", "ascending", "series", "graphPeriod" }
 
-local frame, closeButton, rows, headers, details, footer, buttons, tabs
+local frame, closeButton, rows, headers, details, footer, buttons, tabs, tableArea, chart
 local calc, list = nil, {}
 
 local function load()
@@ -136,13 +139,17 @@ end
 ---------------------------------------------------------------------------
 
 local function updateControls()
-	local ledger = state.tab == "ledger"
-	for _, name in ipairs({ "profession", "show", "profitable" }) do buttons[name]:SetShown(not ledger) end
+	local ledger, graph = state.tab == "ledger", state.tab == "graph"
+	local recipes = not ledger and not graph
+	for _, name in ipairs({ "profession", "show", "profitable" }) do buttons[name]:SetShown(recipes) end
 	for _, name in ipairs({ "period", "view" }) do buttons[name]:SetShown(ledger) end
+	for _, name in ipairs({ "series", "graphPeriod" }) do buttons[name]:SetShown(graph) end
+	buttons.search:SetShown(not graph)
 	-- The item filters apply to items; Sold only to items and recipes.
 	buttons.items:SetShown(ledger and (state.view == "events" or state.view == "items"))
 	buttons.soldOnly:SetShown(ledger and state.view ~= "gold")
-	for _, name in ipairs({ "profession", "show", "profitable", "period", "view", "items", "soldOnly" }) do
+	for _, name in ipairs({ "profession", "show", "profitable", "period", "view", "items", "soldOnly", "series",
+		"graphPeriod" }) do
 		buttons[name]:Update()
 	end
 	for _, tab in ipairs(tabs) do
@@ -247,8 +254,33 @@ local VIEWS = { events = LedgerView.Events, items = LedgerView.Items, recipes = 
 	gold = LedgerView.GoldSources }
 
 -- Rebuilds the rows from the filters; `reprice` also rereads every price.
+-- The Graph tab: the chart in place of the table, and its summary.
+local function drawGraph()
+	local series = Graph.Series(state.series, state.graphPeriod)
+	chart:Draw(series)
+	details:Show(Graph.Summary(series, state.graphPeriod))
+	footer:SetText(string.format("%s, %d days. Hover a bar for its day.", series.text, #series.days))
+end
+
+-- Shows the table or, on the Graph tab, the chart.
+local function showTableOrChart()
+	local graph = state.tab == "graph"
+	tableArea:SetShown(not graph)
+	for _, header in ipairs(headers) do
+		if graph then header:Hide() end
+	end
+	chart.frame:SetShown(graph)
+	return graph
+end
+
 function Browser.Refresh(reprice)
 	if not frame then return end
+	if showTableOrChart() then
+		save()
+		updateControls()
+		drawGraph()
+		return
+	end
 	if reprice or not calc then calc = Prices.NewCalculator({ reagentRecipes = "seen" }) end
 	if not Columns.Has(currentView(), state.sort) then
 		state.sort, state.ascending = Columns.DEFAULT_SORT[currentView()], nil
@@ -365,6 +397,12 @@ local function buildFilters()
 		end)
 	buttons.soldOnly:SetPoint("LEFT", buttons.items, "RIGHT", 8, 0)
 
+	-- Graph, in the same place
+	buttons.series = Widgets.Dropdown(frame, 200, Widgets.Choices(Graph.SERIES, state, "series", changed))
+	buttons.series:SetPoint("LEFT", search, "RIGHT", 12, 0)
+	buttons.graphPeriod = Widgets.Dropdown(frame, 140, Widgets.Choices(Graph.PERIODS, state, "graphPeriod", changed))
+	buttons.graphPeriod:SetPoint("LEFT", buttons.series, "RIGHT", 8, 0)
+
 	buttons.refresh = Widgets.Button(frame, 80, "Refresh", function() Browser.Refresh(true) end)
 	buttons.refresh:SetPoint("TOPRIGHT", -PAD - 6, -37)
 end
@@ -411,6 +449,7 @@ local function buildTable()
 	end
 
 	local area = CreateFrame("Frame", nil, frame)
+	tableArea = area
 	area:SetPoint("TOPLEFT", PAD, HEADER_Y - ROW_HEIGHT)
 	area:SetSize(LIST_WIDTH, ROW_HEIGHT * ROWS)
 	local function scroll(_, delta)
@@ -451,6 +490,8 @@ local function buildTable()
 		rows[i] = button
 	end
 
+	chart = Chart.Create(frame, PAD, HEADER_Y, LIST_WIDTH, ROW_HEIGHT * (ROWS + 1))
+	chart.frame:Hide()
 	details = DetailsPanel.Create(frame, PAD + LIST_WIDTH + PAD + 4, HEADER_Y, -PAD, PAD + 20)
 	footer = Widgets.Text(frame, "GameFontDisableSmall")
 	footer:SetPoint("BOTTOMLEFT", PAD, PAD)
@@ -489,13 +530,14 @@ Events.On(Events.PRICES_UPDATED, function()
 	if Browser.IsShown() then Browser.Refresh(true) end
 end)
 Events.On(Events.LEDGER_UPDATED, function()
-	if Browser.IsShown() and state.tab == "ledger" then Browser.Refresh() end
+	if Browser.IsShown() and (state.tab == "ledger" or state.tab == "graph") then Browser.Refresh() end
 end)
 
 -- For tests: the window's parts.
 function Browser._Parts()
 	return {
 		frame = frame, close = closeButton, rows = rows, headers = headers, details = details, footer = footer,
+		chart = chart,
 		buttons = buttons, tabs = tabs,
 	}
 end

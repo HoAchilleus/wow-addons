@@ -31,9 +31,20 @@ Store.DEFAULTS = {
 -- its days and ours line up.
 local EPOCH
 
-function Store.Today()
+-- The day a time falls on.
+function Store.DayOf(t)
 	EPOCH = EPOCH or time({ year = 2020, month = 1, day = 1, hour = 0 })
-	return math.floor((time() - EPOCH) / 86400)
+	return math.floor((t - EPOCH) / 86400)
+end
+
+function Store.Today()
+	return Store.DayOf(time())
+end
+
+-- The time a day starts.
+function Store.DayStart(day)
+	EPOCH = EPOCH or time({ year = 2020, month = 1, day = 1, hour = 0 })
+	return EPOCH + day * 86400
 end
 
 local function sub(tbl, key)
