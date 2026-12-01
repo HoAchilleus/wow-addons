@@ -93,6 +93,15 @@ All notable changes to Profiteer. The format follows
 
 - No more short freeze on the first item tooltip: the sell-timing patterns for
   item groups are worked out in the background, 50 items a frame.
+- No more lag spikes after leaving the auction house, after a full scan, or
+  shortly after login. The price sync and the full-scan recording ran over
+  every item in one go (about half a second on 9,000 items). Now they, the
+  sell-timing patterns and the deal finder share one background runner, with
+  4ms of work a frame between them (the slowest frame measured on real data
+  is about 6ms, 9ms just after a full scan). The sync reads Auctionator's
+  records directly, and after an item's first copy only the days since the
+  last sync. Old days are pruned once a day, not on every sync. `/pf sync`
+  says when it's finished.
 
 - Tooltip advice no longer suggests a craft that would use up a mat you can't
   get more of when that mat is worth more elsewhere (sold, or in another recipe

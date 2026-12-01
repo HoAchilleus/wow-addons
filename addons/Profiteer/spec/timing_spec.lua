@@ -171,6 +171,7 @@ describe("Profiteer sell timing", function()
 	it("records each full scan into the slot of the week it's in", function()
 		history(HERB, 10, function() return 1600 end)            -- normally 16s; 20s now
 		scanListener.ReceiveEvent()
+		while wow.runTimers() > 0 do end
 		local slots = ns.Timing.Decode(ProfiteerDB.realms["PvE Horde"].timing[HERB])
 		local slot = ns.Timing.Slot(os.date("*t", NOW))
 		assert.are.equal(1, slots[slot].n)
@@ -182,6 +183,7 @@ describe("Profiteer sell timing", function()
 		history(HERB, 10, function() return 1600 end)
 		ages[HERB] = 2
 		scanListener.ReceiveEvent()
+		while wow.runTimers() > 0 do end
 		assert.is_nil(ProfiteerDB.realms["PvE Horde"].timing[HERB])
 	end)
 
@@ -231,7 +233,7 @@ describe("Profiteer sell timing", function()
 		history(HERB, 35, onWeekday(best, 2400, 2000))
 		ns.Store.History()[OTHER_HERB] = { [today - 1] = "1200:1200:" }
 		for item = 1, 50 do ns.Store.History()[100000 + item] = { [today - 1] = "5:5:" } end
-		ns.MarketTiming.BATCH = 10
+		ns.Batches.MAX_ITEMS = 10
 		ns.MarketTiming.Forget()
 		-- The first tooltip doesn't wait: the item's own pattern, alone, for now.
 		assert.are.equal("learning", ns.MarketTiming.Line(OTHER_HERB).kind)
@@ -243,13 +245,13 @@ describe("Profiteer sell timing", function()
 
 	it("starts again when prices change partway through", function()
 		history(HERB, 35, function() return 2000 end)
-		ns.MarketTiming.BATCH = 1
+		ns.Batches.MAX_ITEMS = 1
 		ns.MarketTiming.Forget()
 		ns.MarketTiming.Prepare()
 		wow.runTimers()                                            -- one batch in
 		ns.Events.Fire(ns.Events.PRICES_UPDATED)                   -- new prices: start over
 		while wow.runTimers() > 0 do end
-		assert.is_nil(ns.MarketTiming.preparing)                   -- finished, with the new data
+		assert.is_nil(ns.Batches.Progress("patterns"))          -- finished, with the new data
 	end)
 
 	describe("patches", function()
@@ -282,6 +284,7 @@ describe("Profiteer sell timing", function()
 			history(HERB, 10, function() return 1600 end)
 			ns.Data.Patches = { { date = os.date("%Y-%m-%d", NOW + 2 * 86400), name = "Raid release" } }
 			scanListener.ReceiveEvent()
+			while wow.runTimers() > 0 do end
 			assert.is_nil((ProfiteerDB.realms["PvE Horde"].timing or {})[HERB])
 		end)
 

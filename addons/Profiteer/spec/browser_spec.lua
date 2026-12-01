@@ -222,6 +222,7 @@ describe("Profiteer browser", function()
 		ProfiteerDB.characters["Crafter-5106"] = { known = { [ELIXIR] = true } }
 		ns.Seen.Mark(ELIXIR, "profession", TODAY)
 		ns.Sync.Run()
+		while wow.runTimers() > 0 do end
 		assert.are.equal(1, visibleRows())
 	end)
 

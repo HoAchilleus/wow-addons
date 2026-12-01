@@ -15,8 +15,8 @@
 -- ProfiteerDB.realms[auction house].timing = { [item] = slots text }
 -- ProfiteerDB.builds = { [day] = "version.build" }
 local _, ns = ...
-local Timing, History, Store, Events, AuctionatorSource, Ledger =
-	ns.Timing, ns.History, ns.Store, ns.Events, ns.AuctionatorSource, ns.Ledger
+local Timing, History, Store, Events, AuctionatorSource, Ledger, Batches =
+	ns.Timing, ns.History, ns.Store, ns.Events, ns.AuctionatorSource, ns.Ledger, ns.Batches
 
 local MarketTiming = {}
 ns.MarketTiming = MarketTiming
@@ -105,41 +105,40 @@ end
 ---------------------------------------------------------------------------
 
 -- After a full scan: every item seen today, as a ratio to its normal price,
--- added to the slot of the week it's now. Not near a patch. Returns how many
--- items were recorded.
-function MarketTiming.RecordScan()
+-- added to the slot of the week it's now, in the background. Not near a
+-- patch. `done(recorded)` is called with how many items were recorded.
+function MarketTiming.RecordScan(done)
 	local today = Store.Today()
-	if MarketTiming.NearPatch(today) then return 0 end
+	if MarketTiming.NearPatch(today) then
+		if done then done(0) end
+		return
+	end
 	local slot = Timing.Slot(date("*t", time()))
 	local history, timing, recorded = Store.History(), timingTable(), 0
-	for _, item in ipairs(AuctionatorSource.Items()) do
+	Batches.Run("scan", AuctionatorSource.Items(), function(item)
+		if not AuctionatorSource.SeenOn(item, today) then return end
 		local price = AuctionatorSource.Price(item)
-		local normal = price and AuctionatorSource.Age(item) == 0
-			and History.Normal(history, item, today, MarketTiming.NORMAL_SPAN)
+		local normal = price and History.Normal(history, item, today, MarketTiming.NORMAL_SPAN)
 		if normal and normal > 0 then
 			timing[item] = Timing.Record(timing[item], slot, price / normal)
 			recorded = recorded + 1
 		end
-	end
-	-- New prices for everything: patterns, deals and the window all refresh.
-	Events.Fire(Events.PRICES_UPDATED)
-	return recorded
+	end, function()
+		-- New prices for everything: patterns, deals and the window all refresh.
+		Events.Fire(Events.PRICES_UPDATED)
+		if done then done(recorded) end
+	end)
 end
 
 ---------------------------------------------------------------------------
 -- Patterns, per item and per group (cached until prices change)
 ---------------------------------------------------------------------------
 
--- Items a frame when working out group patterns: about 4ms of work, measured
--- on 7,600 items of real history (0.6s in one go, a visible stall).
-MarketTiming.BATCH = 50
-
 local itemCache, groupCache = {}, nil
-local generation = 0      -- bumped by Forget, so a build under way for old data stops
 
 function MarketTiming.Forget()
 	itemCache, groupCache, patchCache = {}, nil, nil
-	generation = generation + 1
+	Batches.Stop("patterns")   -- a build under way is for old data
 end
 
 -- Items of the same kind: the game's item class and subclass.
@@ -173,41 +172,29 @@ local function mergeInto(into, from)
 	for key, stat in pairs(from) do into[key] = Timing.Merge(into[key] or Timing.New(), stat) end
 end
 
--- Works out the pooled patterns per group from every item with a history, a
--- batch of items a frame so the game doesn't stall (thousands of items, each
--- with up to a year of history). Started after each price sync; the first
--- tooltip shown before it's done uses the item's own pattern alone.
+-- Works out the pooled patterns per group from every item with a history, in
+-- the background (thousands of items, each with up to a year of history:
+-- 0.6s in one go, a visible stall). Started after each price sync; a tooltip
+-- shown before it's done uses the item's own pattern alone.
 function MarketTiming.Prepare()
-	if groupCache then return end
-	local mine = generation
-	if MarketTiming.preparing == mine then return end
-	MarketTiming.preparing = mine
+	if groupCache or Batches.Progress("patterns") then return end
 	local history, timing = Store.History(), timingTable()
 	local seen, items = {}, {}
 	for item in pairs(history) do seen[item] = true end
 	for item in pairs(timing) do seen[item] = true end
 	for item in pairs(seen) do items[#items + 1] = item end
-	local built, from = {}, 1
-	local function step()
-		if generation ~= mine then return end   -- the data changed: a newer build takes over
-		for i = from, math.min(from + MarketTiming.BATCH - 1, #items) do
-			local key = groupOf(items[i])
-			if key then
-				local group = built[key] or { slots = {}, weekdays = {} }
-				local p = itemPatterns(items[i])
-				mergeInto(group.slots, p.slots)
-				mergeInto(group.weekdays, p.weekdays)
-				built[key] = group
-			end
-		end
-		from = from + MarketTiming.BATCH
-		if from > #items then
-			groupCache, MarketTiming.preparing = built, nil
-		else
-			C_Timer.After(0, step)
-		end
-	end
-	C_Timer.After(0, step)
+	local built = {}
+	Batches.Run("patterns", items, function(item)
+		local key = groupOf(item)
+		if not key then return end
+		local group = built[key] or { slots = {}, weekdays = {} }
+		local p = itemPatterns(item)
+		mergeInto(group.slots, p.slots)
+		mergeInto(group.weekdays, p.weekdays)
+		built[key] = group
+	end, function()
+		groupCache = built
+	end)
 end
 
 -- The pooled patterns per group, or {} while they're still being worked out.
@@ -318,5 +305,5 @@ Events.On(Events.PRICES_UPDATED, function()
 end)
 Events.On("PLAYER_LOGIN", function()
 	-- Auctionator sets up its events at login too; wait a moment for it.
-	C_Timer.After(5, function() AuctionatorSource.OnFullScan(MarketTiming.RecordScan) end)
+	C_Timer.After(5, function() AuctionatorSource.OnFullScan(function() MarketTiming.RecordScan() end) end)
 end)

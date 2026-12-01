@@ -99,6 +99,7 @@ describe("Profiteer in the game", function()
 			ProfiteerDB.characters["Crafter-5106"] = { known = { [WIZARD_OIL] = true } }
 			_G.Auctionator = fakeAuctionator({}, {})
 			ns.Sync.Run()
+			while wow.runTimers() > 0 do end
 			assert.is_nil(ProfiteerDB.realms["-Horde"])
 			assert.are.same({ [TODAY] = "1:1:" }, ProfiteerDB.realms["PvE Horde"].history[7])
 			assert.is_nil(ProfiteerDB.characters["Crafter-"])
@@ -202,7 +203,7 @@ describe("Profiteer in the game", function()
 			profession.recipes = { ELIXIR, WIZARD_OIL, 1 }   -- 1 isn't a recipe in the data
 			profession.learned[ELIXIR] = true
 			profession.yields[ELIXIR] = { 2, 4 }
-			wow.runTimers()   -- the sync after login
+			while wow.runTimers() > 0 do end   -- the sync after login
 			wow.fire("TRADE_SKILL_SHOW")
 			wow.fire("TRADE_SKILL_DATA_SOURCE_CHANGED")
 			wow.fire("TRADE_SKILL_LIST_UPDATE")
@@ -272,14 +273,14 @@ describe("Profiteer in the game", function()
 
 	describe("Sync", function()
 		it("does nothing without Auctionator", function()
-			assert.is_nil(ns.Sync.Run())
+			assert.is_false(ns.Sync.Run())
 		end)
 
 		it("copies Auctionator's history and notes recipe items on the AH", function()
 			_G.Auctionator = fakeAuctionator({ [OIL_FORMULA] = 5000 }, {
 				["2447"] = { { rawDay = tostring(TODAY), minSeen = 8, maxSeen = 12, available = 40 } },
 			})
-			wow.runTimers()   -- the sync after login
+			while wow.runTimers() > 0 do end   -- the sync after login
 			assert.are.same({ { day = TODAY, low = 8, high = 12, available = 40 } },
 				ns.History.Get(ns.Store.History(), 2447))
 			assert.are.equal(TODAY, ProfiteerDB.recipes[WIZARD_OIL].seen.auction)
@@ -290,7 +291,7 @@ describe("Profiteer in the game", function()
 			_G.Auctionator = fakeAuctionator({}, { ["2447"] = { { rawDay = "5", minSeen = 1, maxSeen = 1 } } })
 			ProfiteerDB.settings.historyDays = 100000
 			wow.fire("AUCTION_HOUSE_CLOSED")
-			wow.runTimers()
+			while wow.runTimers() > 0 do end
 			assert.are.equal(1, #ns.History.Get(ns.Store.History(), 2447))
 		end)
 	end)

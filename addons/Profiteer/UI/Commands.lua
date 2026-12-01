@@ -138,12 +138,10 @@ function Commands.ledger(args)
 end
 
 function Commands.sync()
-	local copied, newRecipes = Sync.Run()
-	if copied then
+	local started = Sync.Run(function(copied, newRecipes)
 		say(string.format("Copied %d item-days from Auctionator; %d recipes newly seen.", copied, newRecipes))
-	else
-		say("Auctionator isn't loaded.")
-	end
+	end)
+	say(started and "Syncing with Auctionator..." or "Auctionator isn't loaded.")
 end
 
 function Commands.scan()

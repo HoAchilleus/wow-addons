@@ -24,22 +24,24 @@ end
 -- Returns how many item-days were added or changed.
 function History.Merge(history, items, source)
 	local changed = 0
-	for _, item in ipairs(items) do
-		local days = source(item)
-		if days and #days > 0 then
-			local stored = history[item] or {}
-			for _, d in ipairs(days) do
-				if d.day and d.low and d.high then
-					local value = pack(d.low, d.high, d.available)
-					if stored[d.day] ~= value then
-						stored[d.day] = value
-						changed = changed + 1
-					end
-				end
+	for _, item in ipairs(items) do changed = changed + History.MergeItem(history, item, source(item)) end
+	return changed
+end
+
+-- The same for one item's `days`.
+function History.MergeItem(history, item, days)
+	if not days or #days == 0 then return 0 end
+	local stored, changed = history[item] or {}, 0
+	for _, d in ipairs(days) do
+		if d.day and d.low and d.high then
+			local value = pack(d.low, d.high, d.available)
+			if stored[d.day] ~= value then
+				stored[d.day] = value
+				changed = changed + 1
 			end
-			if next(stored) then history[item] = stored end
 		end
 	end
+	if next(stored) then history[item] = stored end
 	return changed
 end
 
@@ -56,16 +58,23 @@ end
 
 -- Forgets days before `firstDay`. Returns how many were dropped.
 function History.Prune(history, firstDay)
-	local dropped = 0
-	for item, days in pairs(history) do
-		for day in pairs(days) do
-			if day < firstDay then
-				days[day] = nil
-				dropped = dropped + 1
-			end
+	local items, dropped = {}, 0
+	for item in pairs(history) do items[#items + 1] = item end
+	for _, item in ipairs(items) do dropped = dropped + History.PruneItem(history, item, firstDay) end
+	return dropped
+end
+
+-- The same for one item.
+function History.PruneItem(history, item, firstDay)
+	local days, dropped = history[item], 0
+	if not days then return 0 end
+	for day in pairs(days) do
+		if day < firstDay then
+			days[day] = nil
+			dropped = dropped + 1
 		end
-		if not next(days) then history[item] = nil end
 	end
+	if not next(days) then history[item] = nil end
 	return dropped
 end
 
@@ -73,17 +82,26 @@ end
 --   days       how many of those days it was listed
 --   available  the average number listed on those days (nil if unknown)
 --   latest     the most recent day's low
+-- Looks the span's days up one by one: far cheaper than History.Get, which
+-- unpacks and sorts every day kept (up to a year), for thousands of items.
 function History.Stats(history, item, today, span)
-	local days, availableSum, availableDays, latest, latestDay = 0, 0, 0, nil, nil
-	for _, d in ipairs(History.Get(history, item)) do
-		if d.day > today - span and d.day <= today then
+	local stored = history[item] or {}
+	local days, availableSum, availableDays = 0, 0, 0
+	for day = today - span + 1, today do
+		local value = stored[day]
+		if value then
 			days = days + 1
-			if d.available then
-				availableSum, availableDays = availableSum + d.available, availableDays + 1
+			local _, _, available = unpackDay(value)
+			if available then
+				availableSum, availableDays = availableSum + available, availableDays + 1
 			end
 		end
-		if not latestDay or d.day > latestDay then latest, latestDay = d.low, d.day end
 	end
+	local latest, latestDay
+	for day, value in pairs(stored) do
+		if not latestDay or day > latestDay then latest, latestDay = value, day end
+	end
+	latest = latest and (unpackDay(latest))
 	return {
 		days = days,
 		available = availableDays > 0 and availableSum / availableDays or nil,
@@ -94,9 +112,11 @@ end
 -- The median of the daily lows over the last `span` days before `today`
 -- (today not counted): a "normal" price that one odd day doesn't move.
 function History.Normal(history, item, today, span)
+	local stored = history[item] or {}
 	local lows = {}
-	for _, d in ipairs(History.Get(history, item)) do
-		if d.day < today and d.day >= today - span then lows[#lows + 1] = d.low end
+	for day = today - span, today - 1 do
+		local value = stored[day]
+		if value then lows[#lows + 1] = (unpackDay(value)) end
 	end
 	if #lows == 0 then return nil, 0 end
 	table.sort(lows)
