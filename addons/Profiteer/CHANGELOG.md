@@ -6,6 +6,11 @@ All notable changes to Profiteer. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Losses on item tooltips are red: a craft worth less than nothing, a craft's
+  edge below selling ("-5% vs AH"), and a recipe to learn whose craft loses money.
+
 ## [0.1.0] - unreleased
 
 ### Added

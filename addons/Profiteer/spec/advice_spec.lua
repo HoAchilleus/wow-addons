@@ -167,6 +167,21 @@ describe("Profiteer advice", function()
 			}, GameTooltip.lines)
 		end)
 
+		it("shows losses in red", function()
+			local RED_CODE = "|cff" .. ns.Format.TONE_COLORS.bad
+			local craft = { how = "craft", value = -50, recipe = ns.Recipes.Get(ELIXIR) }
+			local auction = { how = "auction", value = 100 }
+			ns.Advice.For = function()
+				return { auction, craft, best = auction, learn = { recipe = ns.Recipes.Get(ELIXIR), value = 120,
+					profit = -30, cost = 100 } }
+			end
+			local lines = ns.Tooltip.Lines(EARTHROOT)
+			assert.are.same({ 0.2, 0.87, 0.2 }, lines[1][4])               -- a gain stays green
+			assert.are.same({ 0.93, 0.27, 0.27 }, lines[2][4])             -- the craft's -50c
+			assert.matches(RED_CODE .. "-150%|r vs AH", lines[2][1], 1, true)
+			assert.matches(RED_CODE .. "-30c|r profit a craft", lines[4][1], 1, true)
+		end)
+
 		it("doesn't suggest recipes that aren't better, known, or seen in the game", function()
 			assert.is_nil(ns.Advice.For(EARTHROOT).learn)       -- not seen: may not exist
 			ns.Seen.Mark(ELIXIR, "trainer", ns.Store.Today())

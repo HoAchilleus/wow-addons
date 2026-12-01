@@ -40,7 +40,9 @@ local function edge(craft, options)
 	end
 	if not sell or sell.value <= 0 then return "" end
 	local pct = math.floor((craft.value / sell.value - 1) * 100 + 0.5)
-	return string.format(" (%s%d%% vs %s)", pct >= 0 and "+" or "", pct, sell.how == "auction" and "AH" or "vendor")
+	local text = string.format("%s%d%%", pct >= 0 and "+" or "", pct)
+	return string.format(" (%s vs %s)", pct < 0 and Format.Tone("bad", text) or text,
+		sell.how == "auction" and "AH" or "vendor")
 end
 
 local function describe(option, options)
@@ -50,6 +52,17 @@ local function describe(option, options)
 	return "Craft " .. (item and item.name or "it") .. edge(option, options)
 end
 
+-- Money, in red when it's a loss.
+local function signed(copper)
+	local text = Format.Money(copper)
+	return copper < 0 and Format.Tone("bad", text) or text
+end
+
+-- The colour of an option's figure: `color`, or red when it's a loss.
+local function figureColor(value, color)
+	return value < 0 and RED or color
+end
+
 -- The lines for a recipe worth learning: what it would get from the
 -- item(s), what learning it costs, and the profit per craft.
 local function learnLines(learn, times)
@@ -57,8 +70,8 @@ local function learnLines(learn, times)
 	local name = item and item.name or "it"
 	local cost = learn.cost and Format.Money(learn.cost) or "price not seen"
 	return {
-		{ "  Learn " .. name, Format.Money(learn.value * times), GOLD, GOLD },
-		{ "    recipe " .. cost .. (learn.profit and ", " .. Format.Money(learn.profit) .. " profit a craft" or ""),
+		{ "  Learn " .. name, Format.Money(learn.value * times), GOLD, figureColor(learn.value, GOLD) },
+		{ "    recipe " .. cost .. (learn.profit and ", " .. signed(learn.profit) .. " profit a craft" or ""),
 			"", GREY, GREY },
 	}
 end
@@ -90,10 +103,10 @@ function Tooltip.Lines(item, count, whole)
 	local title = (whole and count > 1) and ("Profiteer (x" .. count .. ")") or "Profiteer"
 	if options.best then
 		lines[1] = { title .. ": " .. describe(options.best, options), Format.Money(options.best.value * times),
-			GOLD, GREEN }
+			GOLD, figureColor(options.best.value, GREEN) }
 		for i = 2, #options do
 			lines[#lines + 1] = { "  " .. describe(options[i], options), Format.Money(options[i].value * times),
-				GREY, WHITE }
+				GREY, figureColor(options[i].value, WHITE) }
 		end
 	end
 	if options.learn then
