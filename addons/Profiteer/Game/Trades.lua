@@ -174,6 +174,7 @@ function Trades.OnUseContainerItem(bag, slot)
 	if not merchantOpen() then return nil end
 	local info = C_Container.GetContainerItemInfo(bag, slot)
 	if not info or not info.itemID or info.hasNoValue then return nil end
+	Trades.LearnName(info.itemID, info.hyperlink and info.hyperlink:match("%[(.-)%]"))
 	local price = sellPrice(info.itemID)
 	if not price or price <= 0 then return nil end
 	local n = info.stackCount or 1

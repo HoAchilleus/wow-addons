@@ -88,7 +88,9 @@ function Money.Classify(delta, t, windows)
 		end
 		return "ah_purchase"
 	end
-	if windows.mail then return gained and "mail" or "other" end
+	-- Gold sent or received by mail (and postage): between your own
+	-- characters, it nets out here.
+	if windows.mail then return "mail" end
 	if windows.taxi and not gained then return "travel" end
 	if windows.trainer and not gained then return "training" end
 	if windows.loot and gained then return "loot" end

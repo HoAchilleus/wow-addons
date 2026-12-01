@@ -93,8 +93,10 @@ describe("Profiteer money", function()
 		settle()
 		goldBecomes(11950)                              -- gold from a friend
 		settle()
+		goldBecomes(11650)                              -- gold sent to an alt, with postage
+		settle()
 		assert.are.same({ 950, 0 }, totals().ah_sale)
-		assert.are.same({ 1000, 0 }, totals().mail)
+		assert.are.same({ 1000, 300 }, totals().mail)
 	end)
 
 	it("knows flights, trades and training by their windows", function()
