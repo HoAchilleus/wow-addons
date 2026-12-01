@@ -4,8 +4,11 @@
 --   Profiteer: Craft Arcanite Bar          22g
 --     AH, after cut                         10g
 --     Vendor                                 1s
+--     Hold Shift for the stack of 20
 --
--- /pf tooltip turns it off and on.
+-- Holding Shift over a stack shows what the whole stack brings. The game's
+-- own "Sell Price" line is left off, as the vendor price is here already.
+-- /pf tooltip turns it all off and on.
 local _, ns = ...
 local Advice, Format, Recipes, Store, Events = ns.Advice, ns.Format, ns.Recipes, ns.Store, ns.Events
 
@@ -17,6 +20,10 @@ local GREY = { 0.7, 0.7, 0.7 }
 local WHITE = { 1, 1, 1 }
 local GREEN = { 0.2, 0.87, 0.2 }
 
+local function enabled()
+	return Store.DB() ~= nil and Store.Setting("tooltip")
+end
+
 local function describe(option)
 	if option.how == "auction" then return "AH, after cut" end
 	if option.how == "vendor" then return "Vendor" end
@@ -24,42 +31,62 @@ local function describe(option)
 	return "Craft " .. (item and item.name or "it")
 end
 
--- The line for a recipe worth learning: what it would get from the item,
--- what learning it costs, and the profit per craft.
-local function learnLines(learn)
+-- The lines for a recipe worth learning: what it would get from the
+-- item(s), what learning it costs, and the profit per craft.
+local function learnLines(learn, times)
 	local item = Recipes.Item(learn.recipe.item)
 	local name = item and item.name or "it"
 	local cost = learn.cost and Format.Money(learn.cost) or "price not seen"
-	local lines = {
-		{ "  Learn " .. name, Format.Money(learn.value), GOLD, GOLD },
+	return {
+		{ "  Learn " .. name, Format.Money(learn.value * times), GOLD, GOLD },
 		{ "    recipe " .. cost .. (learn.profit and ", " .. Format.Money(learn.profit) .. " profit a craft" or ""),
 			"", GREY, GREY },
 	}
-	return lines
 end
 
--- The lines to add for an item: { left, right, leftColor, rightColor }, or
--- nothing when there's no price at all.
-function Tooltip.Lines(item)
+-- The lines to add for `count` of an item (a stack; 1 if not), each
+-- { left, right, leftColor, rightColor }; none when there's no price at all.
+-- With `whole`, the figures are for the whole stack.
+function Tooltip.Lines(item, count, whole)
+	count = count or 1
+	local times = whole and count or 1
 	local options = Advice.For(item)
 	local lines = {}
+	local title = (whole and count > 1) and ("Profiteer (x" .. count .. ")") or "Profiteer"
 	if options.best then
-		lines[1] = { "Profiteer: " .. describe(options.best), Format.Money(options.best.value), GOLD, GREEN }
+		lines[1] = { title .. ": " .. describe(options.best), Format.Money(options.best.value * times), GOLD, GREEN }
 		for i = 2, #options do
-			lines[#lines + 1] = { "  " .. describe(options[i]), Format.Money(options[i].value), GREY, WHITE }
+			lines[#lines + 1] = { "  " .. describe(options[i]), Format.Money(options[i].value * times), GREY, WHITE }
 		end
 	end
 	if options.learn then
-		if not options.best then lines[1] = { "Profiteer", "", GOLD, GOLD } end
-		for _, line in ipairs(learnLines(options.learn)) do lines[#lines + 1] = line end
+		if not options.best then lines[1] = { title, "", GOLD, GOLD } end
+		for _, line in ipairs(learnLines(options.learn, times)) do lines[#lines + 1] = line end
+	end
+	if #lines > 0 and count > 1 and not whole then
+		lines[#lines + 1] = { "  Hold Shift for the stack of " .. count, "", GREY, GREY }
 	end
 	return lines
 end
 
+-- How many are in the stack the tooltip is for: the item button it's over
+-- (a bag slot), or 1.
+function Tooltip.StackCount(tooltip)
+	local owner = tooltip.GetOwner and tooltip:GetOwner()
+	if type(owner) ~= "table" then return 1 end
+	if type(owner.count) == "number" and owner.count > 0 then return owner.count end
+	if owner.GetBagID and owner.GetID and C_Container and C_Container.GetContainerItemInfo then
+		local info = C_Container.GetContainerItemInfo(owner:GetBagID(), owner:GetID())
+		if info and info.stackCount and info.stackCount > 0 then return info.stackCount end
+	end
+	return 1
+end
+
 local function add(tooltip, item)
-	if not (item and Store.DB() and Store.Setting("tooltip")) then return end
+	if not (item and enabled()) then return end
 	if issecretvalue and issecretvalue(item) then return end
-	for _, line in ipairs(Tooltip.Lines(item)) do
+	local whole = IsShiftKeyDown and IsShiftKeyDown()
+	for _, line in ipairs(Tooltip.Lines(item, Tooltip.StackCount(tooltip), whole)) do
 		local l, r = line[3], line[4]
 		tooltip:AddDoubleLine(Format.Coins(line[1]), Format.Coins(line[2]), l[1], l[2], l[3], r[1], r[2], r[3])
 	end
@@ -75,15 +102,29 @@ local function wanted(tooltip)
 end
 
 function Tooltip.Init()
-	if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+	local processor = TooltipDataProcessor
+	if processor and processor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+		processor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
 			if wanted(tooltip) then add(tooltip, data and data.id) end
 		end)
+		-- Leave the game's "Sell Price" line off: the vendor price is in ours.
+		local lineTypes = Enum.TooltipDataLineType
+		if processor.AddLinePreCall and lineTypes and lineTypes.SellPrice then
+			processor.AddLinePreCall(lineTypes.SellPrice, function(tooltip)
+				if wanted(tooltip) and enabled() then return true end
+			end)
+		end
 	elseif GameTooltip and GameTooltip.HookScript then
 		GameTooltip:HookScript("OnTooltipSetItem", function(tooltip)
 			add(tooltip, itemFromLink(select(2, tooltip:GetItem())))
 		end)
 	end
+end
+
+-- Pressing or letting go of Shift redraws the tooltip showing.
+function Tooltip.OnModifier(key)
+	if key ~= "LSHIFT" and key ~= "RSHIFT" then return end
+	if GameTooltip and GameTooltip:IsShown() and GameTooltip.RefreshData then GameTooltip:RefreshData() end
 end
 
 -- /pf tooltip
@@ -94,3 +135,4 @@ function Tooltip.Toggle()
 end
 
 Events.OnLoad(Tooltip.Init)
+Events.On("MODIFIER_STATE_CHANGED", Tooltip.OnModifier)

@@ -159,7 +159,9 @@ too, with what learning it costs and its profit a craft:
     recipe 50g, 12g profit a craft
 ```
 
-`/pf tooltip` turns it off.
+Over a stack, hold **Shift** to see what the whole stack brings (the tooltip
+says so when there's a stack). The game's own "Sell Price" line is left off, as
+the vendor price is in Profiteer's lines. `/pf tooltip` turns all of this off.
 
 ### Profession window
 

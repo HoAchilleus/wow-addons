@@ -6,11 +6,14 @@ local ELIXIR = 3170                      -- Peacebloom, 2 Earthroot, Empty Vial 
 local PEACEBLOOM, EARTHROOT, OUTPUT = 2447, 2449, 3382
 
 describe("Profiteer advice", function()
-	local ns, prices, tooltipHook
+	local ns, prices, tooltipHook, linePreCalls, shift, refreshed
 
 	-- A tooltip that records the lines added to it.
 	local function newTooltip()
 		local tooltip = { lines = {} }
+		function tooltip.GetOwner() return tooltip.owner end
+		function tooltip.IsShown() return true end
+		function tooltip.RefreshData() refreshed = refreshed + 1 end
 		function tooltip.AddDoubleLine(_, left, right)
 			tooltip.raw = right
 			tooltip.lines[#tooltip.lines + 1] = ns.Format.Plain(left) .. " = " .. ns.Format.Plain(right)
@@ -20,15 +23,19 @@ describe("Profiteer advice", function()
 
 	before_each(function()
 		prices = { [PEACEBLOOM] = 10, [EARTHROOT] = 60, [OUTPUT] = 200 }   -- Earthroot vendors for 20c
-		tooltipHook = nil
+		tooltipHook, linePreCalls, shift, refreshed = nil, {}, false, 0
 		wow.reset({
 			time = function(t) return t and os.time(t) or 1890000000 end,
 			GetRealmName = function() return "" end,
 			UnitName = function() return "Crafter" end,
 			UnitGUID = function() return "Player-5106-0A1B2C3D" end,
 			UnitFactionGroup = function() return "Horde" end,
-			Enum = { TooltipDataType = { Item = 0 } },
-			TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) tooltipHook = fn end },
+			Enum = { TooltipDataType = { Item = 0 }, TooltipDataLineType = { SellPrice = 11 } },
+			TooltipDataProcessor = {
+				AddTooltipPostCall = function(_, fn) tooltipHook = fn end,
+				AddLinePreCall = function(lineType, fn) linePreCalls[lineType] = fn end,
+			},
+			IsShiftKeyDown = function() return shift end,
 			GameTooltip = newTooltip(),
 		})
 		wow.track("ProfiteerDB", "SLASH_PROFITEER1", "SLASH_PROFITEER2", "Auctionator",
@@ -116,6 +123,46 @@ describe("Profiteer advice", function()
 			prices[EARTHROOT] = 60
 			know(ELIXIR)                                        -- known: it's a craft option instead
 			assert.is_nil(ns.Advice.For(EARTHROOT).learn)
+		end)
+
+		it("hints at the stack's worth, and shows it while Shift is held", function()
+			GameTooltip.owner = { count = 20 }
+			tooltipHook(GameTooltip, { id = EARTHROOT })
+			assert.are.same({
+				"Profiteer: AH, after cut = 57c",
+				"  Vendor = 20c",
+				"  Hold Shift for the stack of 20 = ",
+			}, GameTooltip.lines)
+			GameTooltip.lines, shift = {}, true
+			tooltipHook(GameTooltip, { id = EARTHROOT })
+			assert.are.same({
+				"Profiteer (x20): AH, after cut = 11s 40c",
+				"  Vendor = 4s",
+			}, GameTooltip.lines)
+		end)
+
+		it("finds the stack in a bag slot", function()
+			_G.C_Container = { GetContainerItemInfo = function(bag, slot)
+				return bag == 0 and slot == 3 and { stackCount = 7 } or nil
+			end }
+			wow.track("C_Container")
+			GameTooltip.owner = { GetBagID = function() return 0 end, GetID = function() return 3 end }
+			assert.are.equal(7, ns.Tooltip.StackCount(GameTooltip))
+			GameTooltip.owner = nil
+			assert.are.equal(1, ns.Tooltip.StackCount(GameTooltip))
+		end)
+
+		it("redraws as Shift goes down or up", function()
+			wow.fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+			wow.fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
+			assert.are.equal(1, refreshed)
+		end)
+
+		it("leaves off the game's sell price line, unless the advice is off", function()
+			assert.is_true(linePreCalls[11](GameTooltip))
+			assert.is_nil(linePreCalls[11](newTooltip()))      -- not one of the main tooltips
+			SlashCmdList.PROFITEER("tooltip")
+			assert.is_nil(linePreCalls[11](GameTooltip))
 		end)
 
 		it("leaves other tooltips, and items without prices, alone", function()

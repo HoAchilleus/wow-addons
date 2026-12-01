@@ -68,6 +68,9 @@ All notable changes to Profiteer. The format follows
 - A Graph tab: profit per day, profit as a running total, gold in and out per
   day, or gold on your characters, over 7, 30 or 90 days or all time.
 
+- Hold Shift over a stack for what the whole stack brings; the game's own Sell
+  Price line is left off tooltips, as Profiteer shows the vendor price.
+
 ### Fixed
 
 - The window's close button works in combat.
