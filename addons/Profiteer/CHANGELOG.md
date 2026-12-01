@@ -83,6 +83,12 @@ All notable changes to Profiteer. The format follows
 - A craft on a tooltip shows how it compares with selling the item (`+2% vs AH`).
 - A patch coming up shows in the profit browser's title rather than on tooltips.
 
+- A Flips tab: deals on the AH (well under normal, or under what a vendor pays)
+  among items that trade reliably, with profit, return, buy-up-to price, when
+  to sell and confidence, filtered by profit and budget, and sent to an
+  Auctionator shopping list in one click. The Ledger's Items filter gains
+  Flips, to see how they went.
+
 ### Fixed
 
 - No more short freeze on the first item tooltip: the sell-timing patterns for

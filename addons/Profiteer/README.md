@@ -138,6 +138,31 @@ for losses, gold for amounts held; hover one for its day. The details panel
 gives the total, the average a day, and the best and worst days (or for a
 running total or gold, where it stands and how it's changed).
 
+### Flips
+
+The **Flips** tab lists deals on the auction house: items Auctionator saw
+listed today well under their normal price, to buy now and sell later.
+
+- **AH flips**: the cheapest listing is at least 20% under the item's normal
+  price (its 7-day median), and selling at normal still profits after the
+  cut. Only items that trade reliably count: listed on at least 10 of the last
+  14 days, 3 or more up on average, with a normal price from 5+ days.
+- **Vendor flips**: listed for less than a vendor pays: a sure profit.
+- Each shows what to buy at, its normal price, the profit and return, how
+  often it's listed, when it usually sells best (from the sell-timing
+  patterns) and a confidence. The details add a **buy up to** price (the most
+  to pay and still make 15%) and how your past flips of the item went.
+- Filter by **minimum profit** and **budget**, and search.
+- **Send to Auctionator** makes (or replaces) the shopping list "Profiteer
+  flips": each deal's exact name with its buy-up-to price as the most to pay.
+  At the AH, Auctionator starts searching it.
+
+Only the cheapest listing is known, so check how many are at that price
+before buying a stack; the AH deposit, lost if it doesn't sell, isn't counted.
+The deals are worked out in the background after each price sync and full
+scan (the footer shows progress). The Ledger's **Flips** filter then shows how
+they went: AH purchases, and sales of what was bought there.
+
 ### Item tooltips
 
 Item tooltips say what to do with the item, and what one brings each way:
@@ -258,9 +283,9 @@ ones above it.
 | -------- | ------------ |
 | `Data/`  | The generated recipe and item data (`tools/recipes.py`), and `Patches.lua`, the scheduled patches, kept by hand. |
 | `Core/`  | `Events`: the event bus every module wires itself to (an error in one listener doesn't stop the rest). `Store`: the saved variables and their upgrades. `Format`: money, durations, colours. |
-| `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content), `Timing` (sell-timing patterns). |
-| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `MarketTiming` (when to sell), `Advice` (the best use of an item). |
-| `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger), `Graph` (Graph). |
+| `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content), `Timing` (sell-timing patterns), `Flips` (is it a deal). |
+| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `MarketTiming` (when to sell), `Flipping` (deals on the AH), `Advice` (the best use of an item). |
+| `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger), `Graph` (Graph), `FlipList` (Flips). |
 | `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Chart` (the bar chart), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `ProfessionTags` (profit in the profession window), `KeyBinding` (Ctrl+P), `Commands` (`/pf`). |
 
 Modules announce changes on the bus (`PROFITEER_PRICES_UPDATED`,

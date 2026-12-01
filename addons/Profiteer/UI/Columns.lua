@@ -44,6 +44,11 @@ Columns.VIEWS = {
 		column("name", "Source", 200, "LEFT"), column("gained", "Gained", 100), column("spent", "Spent", 100),
 		column("net", "Net", 100),
 	},
+	flips = {
+		column("name", "Item", 180, "LEFT"), column("price", "Buy at", 72), column("normal", "Normal", 72),
+		column("profit", "Profit", 72), column("roi", "Return", 52), column("days", "Listed", 50),
+		column("when", "Sell", 130, "LEFT", 8), column("confidence", "Confidence", 70, "LEFT"),
+	},
 }
 
 -- The most columns any view has.
@@ -52,10 +57,11 @@ for _, cols in pairs(Columns.VIEWS) do Columns.MAX = math.max(Columns.MAX, #cols
 
 -- What each view sorts by at first.
 Columns.DEFAULT_SORT = { crafts = "profit", cooldowns = "profit", events = "t", items = "cashProfit",
-	recipes = "cashProfit", gold = "net" }
+	recipes = "cashProfit", gold = "net", flips = "profit" }
 
 -- Columns of text, which sort A to Z first; numbers sort biggest first.
-Columns.TEXT = { name = true, profession = true, shared = true, station = true, what = true, who = true }
+Columns.TEXT = { name = true, profession = true, shared = true, station = true, what = true, who = true,
+	when = true, confidence = true }
 
 function Columns.Has(view, key)
 	for _, col in ipairs(Columns.VIEWS[view]) do
@@ -100,6 +106,12 @@ local CELLS = {
 	revenue = function(row) return row.revenue > 0 and money(row.revenue) or grey("-") end,
 	spent = function(row) return row.spent > 0 and money(row.spent) or grey("-") end,
 	gained = function(row) return row.gained > 0 and money(row.gained) or grey("-") end,
+	-- Flips
+	price = function(row) return money(row.price) end,
+	normal = function(row) return money(row.normal) end,
+	roi = function(row) return Format.Tone("good", Format.Percent(row.roi)) end,
+	when = function(row) return row.when end,
+	confidence = function(row) return Format.Tone(row.confidence == "high" and "good" or "gold", row.confidence) end,
 	sold = function(row) return count(row.sold) end,
 	bought = function(row) return count(row.bought) end,
 	farmed = function(row) return count(row.farmed) end,

@@ -24,6 +24,7 @@ Model\History.lua
 Model\Ledger.lua
 Model\Sheet.lua
 Model\Timing.lua
+Model\Flips.lua
 
 Game\AuctionatorSource.lua
 Game\Vendor.lua
@@ -33,11 +34,13 @@ Game\Trades.lua
 Game\Sync.lua
 Game\Money.lua
 Game\MarketTiming.lua
+Game\Flipping.lua
 Game\Advice.lua
 
 Views\RecipeList.lua
 Views\LedgerView.lua
 Views\Graph.lua
+Views\FlipList.lua
 
 UI\Widgets.lua
 UI\Columns.lua

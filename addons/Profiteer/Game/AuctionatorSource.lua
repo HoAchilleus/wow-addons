@@ -68,6 +68,22 @@ function AuctionatorSource.OnFullScan(callback)
 	return false
 end
 
+-- Makes (or replaces) an Auctionator shopping list of exact item names, each
+-- with a most to pay: `items` = { { name, maxPrice (copper) }, ... }. At the
+-- AH, Auctionator starts searching it. Returns false without Auctionator.
+function AuctionatorSource.CreateShoppingList(listName, items)
+	local v1 = api()
+	if not (v1 and v1.CreateShoppingList and v1.ConvertToSearchString) then return false end
+	local searches = {}
+	for _, entry in ipairs(items) do
+		searches[#searches + 1] = v1.ConvertToSearchString(CALLER, {
+			searchString = entry.name, isExact = true, maxPrice = entry.maxPrice,
+		})
+	end
+	v1.CreateShoppingList(CALLER, listName, searches)
+	return true
+end
+
 -- An item's daily history as { day, low, high, available }, or nil when
 -- Auctionator's history can't be read.
 function AuctionatorSource.History(item)

@@ -121,8 +121,8 @@ function MarketTiming.RecordScan()
 			recorded = recorded + 1
 		end
 	end
-	MarketTiming.Forget()
-	MarketTiming.Prepare()
+	-- New prices for everything: patterns, deals and the window all refresh.
+	Events.Fire(Events.PRICES_UPDATED)
 	return recorded
 end
 

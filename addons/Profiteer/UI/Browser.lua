@@ -6,7 +6,7 @@ local _, ns = ...
 local RecipeList, LedgerView, Prices, Columns, Widgets, DetailsPanel, AuctionatorSource, Store, Events, Sheet =
 	ns.RecipeList, ns.LedgerView, ns.Prices, ns.Columns, ns.Widgets, ns.DetailsPanel, ns.AuctionatorSource,
 	ns.Store, ns.Events, ns.Sheet
-local Graph, Chart = ns.Graph, ns.Chart
+local Graph, Chart, FlipList, Flipping = ns.Graph, ns.Chart, ns.FlipList, ns.Flipping
 
 local Browser = {}
 ns.Browser = Browser
@@ -23,6 +23,7 @@ local TABS = {
 	{ key = "cooldowns", title = "Cooldowns" },
 	{ key = "ledger", title = "Ledger" },
 	{ key = "graph", title = "Graph" },
+	{ key = "flips", title = "Flips" },
 }
 local SCOPE_TEXT = { seen = "Seen in game", known = "Known by any character", all = "All recipes" }
 
@@ -31,12 +32,12 @@ local SCOPE_TEXT = { seen = "Seen in game", known = "Known by any character", al
 local state = {
 	tab = "crafts", scope = "seen", character = nil, profession = nil, profitableOnly = false,
 	period = "7", view = "events", items = "all", soldOnly = false, sort = "profit", ascending = nil,
-	series = "profit", graphPeriod = "30",
+	series = "profit", graphPeriod = "30", flipMinProfit = "any", flipBudget = "any",
 	search = "", offset = 0, selected = nil, cooldowns = false,
 }
 Browser.state = state
 local SAVED = { "tab", "scope", "character", "profession", "profitableOnly", "period", "view", "items",
-	"soldOnly", "sort", "ascending", "series", "graphPeriod" }
+	"soldOnly", "sort", "ascending", "series", "graphPeriod", "flipMinProfit", "flipBudget" }
 
 local frame, closeButton, patchNote, rows, headers, details, footer, buttons, tabs, tableArea, chart
 local calc, list = nil, {}
@@ -139,17 +140,18 @@ end
 ---------------------------------------------------------------------------
 
 local function updateControls()
-	local ledger, graph = state.tab == "ledger", state.tab == "graph"
-	local recipes = not ledger and not graph
+	local ledger, graph, flips = state.tab == "ledger", state.tab == "graph", state.tab == "flips"
+	local recipes = not ledger and not graph and not flips
 	for _, name in ipairs({ "profession", "show", "profitable" }) do buttons[name]:SetShown(recipes) end
 	for _, name in ipairs({ "period", "view" }) do buttons[name]:SetShown(ledger) end
 	for _, name in ipairs({ "series", "graphPeriod" }) do buttons[name]:SetShown(graph) end
+	for _, name in ipairs({ "flipMinProfit", "flipBudget", "sendFlips" }) do buttons[name]:SetShown(flips) end
 	buttons.search:SetShown(not graph)
 	-- The item filters apply to items; Sold only to items and recipes.
 	buttons.items:SetShown(ledger and (state.view == "events" or state.view == "items"))
 	buttons.soldOnly:SetShown(ledger and state.view ~= "gold")
 	for _, name in ipairs({ "profession", "show", "profitable", "period", "view", "items", "soldOnly", "series",
-		"graphPeriod" }) do
+		"graphPeriod", "flipMinProfit", "flipBudget" }) do
 		buttons[name]:Update()
 	end
 	for _, tab in ipairs(tabs) do
@@ -163,6 +165,9 @@ local function drawDetails()
 	local row = state.selected
 	if state.tab == "ledger" then
 		details:Show(row and LedgerView.Details(row, state) or LedgerView.Summary(state))
+	elseif state.tab == "flips" then
+		details:Show(row and FlipList.Details(row) or Sheet.New("Pick a deal"):Subtitle(
+			"Items listed well under their normal price: buy now, sell later."))
 	elseif row then
 		details:Show(RecipeList.Details(row))
 	else
@@ -203,9 +208,14 @@ local function layoutColumns(cols)
 end
 
 local function footerText()
-	local noun = state.tab ~= "ledger" and "recipes"
+	if state.tab == "flips" then
+		local done, total = Flipping.Progress()
+		if done then return string.format("Looking for deals: %d of %d items...", done, total) end
+		if not AuctionatorSource.Available() then return "Auctionator isn't loaded: no auction prices." end
+	end
+	local noun = state.tab == "flips" and "deals" or state.tab ~= "ledger" and "recipes"
 		or ({ events = "transactions", items = "items", recipes = "recipes", gold = "sources" })[state.view]
-	if state.tab ~= "ledger" then
+	if state.tab ~= "ledger" and state.tab ~= "flips" then
 		if not AuctionatorSource.Available() then return "Auctionator isn't loaded: no auction prices." end
 		if #list == 0 and state.scope == "seen" and not state.character then
 			return "No recipes seen in the game yet. Open your professions or a trainer, or show all recipes."
@@ -238,7 +248,7 @@ local function drawRows()
 end
 
 local function resort()
-	RecipeList.Sort(list, state.sort, state.ascending)
+	RecipeList.Sort(list, state.sort, sortedAscending(state.sort))
 	drawRows()
 end
 
@@ -253,7 +263,6 @@ end
 local VIEWS = { events = LedgerView.Events, items = LedgerView.Items, recipes = LedgerView.Recipes,
 	gold = LedgerView.GoldSources }
 
--- Rebuilds the rows from the filters; `reprice` also rereads every price.
 -- The Graph tab: the chart in place of the table, and its summary.
 local function drawGraph()
 	local series = Graph.Series(state.series, state.graphPeriod)
@@ -273,6 +282,7 @@ local function showTableOrChart()
 	return graph
 end
 
+-- Rebuilds the rows from the filters; `reprice` also rereads every price.
 function Browser.Refresh(reprice)
 	if not frame then return end
 	patchNote:SetText(ns.MarketTiming.PatchNote() or "")
@@ -288,6 +298,8 @@ function Browser.Refresh(reprice)
 	end
 	if state.tab == "ledger" then
 		list = VIEWS[state.view](state)
+	elseif state.tab == "flips" then
+		list = FlipList.Rows({ minProfit = state.flipMinProfit, budget = state.flipBudget, search = state.search }) or {}
 	else
 		state.cooldowns = state.tab == "cooldowns"
 		list = RecipeList.Rows(calc, state)
@@ -400,6 +412,20 @@ local function buildFilters()
 			changed()
 		end)
 	buttons.soldOnly:SetPoint("LEFT", buttons.items, "RIGHT", 8, 0)
+
+	-- Flips, in the same place
+	buttons.flipMinProfit = Widgets.Dropdown(frame, 130, Widgets.Choices(FlipList.MIN_PROFITS, state, "flipMinProfit",
+		changed))
+	buttons.flipMinProfit:SetPoint("LEFT", search, "RIGHT", 12, 0)
+	buttons.flipBudget = Widgets.Dropdown(frame, 120, Widgets.Choices(FlipList.BUDGETS, state, "flipBudget", changed))
+	buttons.flipBudget:SetPoint("LEFT", buttons.flipMinProfit, "RIGHT", 8, 0)
+	buttons.sendFlips = Widgets.Button(frame, 160, "Send to Auctionator", function()
+		local sent = Flipping.SendToAuctionator(list)
+		print("|cff33cc99Profiteer|r: " .. (sent and string.format(
+			"%d deals sent to Auctionator's shopping list \"%s\", each with its buy-up-to price.", sent,
+			Flipping.SHOPPING_LIST) or "Auctionator isn't loaded."))
+	end)
+	buttons.sendFlips:SetPoint("LEFT", buttons.flipBudget, "RIGHT", 8, 0)
 
 	-- Graph, in the same place
 	buttons.series = Widgets.Dropdown(frame, 200, Widgets.Choices(Graph.SERIES, state, "series", changed))
@@ -535,6 +561,10 @@ Events.On(Events.PRICES_UPDATED, function()
 end)
 Events.On(Events.LEDGER_UPDATED, function()
 	if Browser.IsShown() and (state.tab == "ledger" or state.tab == "graph") then Browser.Refresh() end
+end)
+-- The deals worked out afresh: redraw the Flips tab.
+Events.On(Events.DEALS_UPDATED, function()
+	if Browser.IsShown() and state.tab == "flips" then Browser.Refresh() end
 end)
 
 -- For tests: the window's parts.

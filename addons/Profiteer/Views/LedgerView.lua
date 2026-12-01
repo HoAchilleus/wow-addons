@@ -27,6 +27,7 @@ LedgerView.ITEMS = {
 	{ key = "all", text = "All items" },
 	{ key = "trade", text = "Mats & crafted goods" },
 	{ key = "loot", text = "Other loot" },
+	{ key = "flips", text = "Flips" },
 }
 
 LedgerView.KIND_TEXT = {
@@ -37,10 +38,14 @@ LedgerView.KIND_TEXT = {
 
 local function isSale(e) return e.kind == "sell_ah" or e.kind == "sell_vendor" end
 
--- Whether an item passes the Items filter.
-local function itemShown(item, filter)
-	if filter == "trade" then return ns.Data.Items[item] ~= nil end
-	if filter == "loot" then return ns.Data.Items[item] == nil end
+-- Whether a transaction passes the Items filter. "flips" is buying on the
+-- AH, and selling what was bought there.
+local function shown(e, filter)
+	if filter == "trade" then return ns.Data.Items[e.item] ~= nil end
+	if filter == "loot" then return ns.Data.Items[e.item] == nil end
+	if filter == "flips" then
+		return e.kind == "buy_ah" or (isSale(e) and e.from ~= nil and (e.from.auction or 0) > 0)
+	end
 	return true
 end
 
@@ -89,7 +94,7 @@ function LedgerView.Events(opts)
 	local since = LedgerView.Since(opts.period or "7")
 	local rows = {}
 	for _, e in ipairs(Ledger.DB().events) do
-		if e.t >= since and itemShown(e.item, opts.items) and (not opts.soldOnly or isSale(e)) then
+		if e.t >= since and shown(e, opts.items) and (not opts.soldOnly or isSale(e)) then
 			local name, quality = LedgerView.ItemName(e.item)
 			if matches(name, opts.search) then
 				local cashProfit, craftProfit = Ledger.Profit(e)
@@ -109,7 +114,7 @@ function LedgerView.Items(opts)
 	local since = LedgerView.Since(opts.period or "7")
 	local byItem, rows = {}, {}
 	for _, e in ipairs(Ledger.DB().events) do
-		if e.t >= since and e.kind ~= "learn" and itemShown(e.item, opts.items) then
+		if e.t >= since and e.kind ~= "learn" and shown(e, opts.items) then
 			local row = byItem[e.item]
 			if not row then
 				local name, quality = LedgerView.ItemName(e.item)
