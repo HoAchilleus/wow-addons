@@ -5,7 +5,10 @@
 --   auction  its AH price after the cut (not for bind-on-pickup items)
 --   vendor   what a vendor pays
 --   craft    for each known recipe using it: what the craft sells for, less
---            the other reagents' cost, per one of this item
+--            the other reagents, per one of this item. The other reagents
+--            count at what they cost or what they'd bring used elsewhere,
+--            whichever is more, so a craft that spends a mat better used in
+--            another recipe (or sold) gives way to the next best option.
 local _, ns = ...
 local Recipes, Seen, Prices, AuctionatorSource, Events = ns.Recipes, ns.Seen, ns.Prices, ns.AuctionatorSource, ns.Events
 
@@ -42,17 +45,64 @@ local function vendorPrice(item)
 	return nil
 end
 
--- What one of `item` adds to a craft of `recipe`, or nil without prices.
-local function craftValue(c, recipe, item)
-	local result = c:Evaluate(recipe)
-	if not (result.value and result.cost) then return nil end
-	for _, line in ipairs(result.reagents) do
-		if line.item == item and line.total then
-			local others = result.cost - line.total
-			return (result.value - others) / line.count
+-- How far crafting values look through other recipes: an item's value in a
+-- craft depends on its fellow reagents' best uses, which can depend on
+-- theirs. Two recipes deep covers the game's chains and keeps tooltips quick.
+Advice.DEPTH = 2
+
+-- What one of an item brings sold: on the AH after the cut, or to a vendor.
+local function marketValue(item)
+	local best = vendorPrice(item)
+	if not bindsOnPickup(item) then
+		local price = AuctionatorSource.Price(item)
+		if price and (not best or price * (1 - AH_CUT) > best) then best = price * (1 - AH_CUT) end
+	end
+	return best
+end
+
+local craftValue
+
+-- The most one of `item` brings, other than in recipe `exclude`: sold, or
+-- (looking `depth` recipes on) crafted with a recipe one of your characters
+-- knows. `memo` keeps results within one piece of advice.
+local function bestUse(c, item, exclude, depth, memo)
+	local key = item .. ":" .. (exclude and exclude.spell or 0) .. ":" .. depth
+	if memo[key] ~= nil then return memo[key] or nil end
+	memo[key] = false   -- while working it out: a loop back here counts as no value
+	local best = marketValue(item)
+	if depth > 0 then
+		for _, recipe in ipairs(Recipes.UsedIn(item)) do
+			if recipe ~= exclude and Seen.KnownByAnyone(recipe.spell) then
+				local value = craftValue(c, recipe, item, depth, memo)
+				if value and (not best or value > best) then best = value end
+			end
 		end
 	end
-	return nil
+	memo[key] = best or false
+	return best
+end
+
+-- What one of `item` adds to a craft of `recipe`: what the craft sells for,
+-- less its other reagents. Each of those costs whichever is more: getting it
+-- (buying or crafting), or its own best use elsewhere, so a recipe that
+-- spends a mat better used in another way doesn't come out on top. Nil
+-- without prices.
+function craftValue(c, recipe, item, depth, memo)
+	local result = c:Evaluate(recipe)
+	if not result.value then return nil end
+	local others, count = 0, nil
+	for _, line in ipairs(result.reagents) do
+		if line.item == item then
+			count = line.count
+		else
+			local elsewhere = bestUse(c, line.item, recipe, depth - 1, memo)
+			local unit = line.unit and elsewhere and math.max(line.unit, elsewhere) or line.unit or elsewhere
+			if not unit then return nil end
+			others = others + unit * line.count
+		end
+	end
+	if not count then return nil end
+	return (result.value - others) / count
 end
 
 -- The options for one of `item`, best first:
@@ -71,10 +121,11 @@ function Advice.For(item, c)
 	local sell = vendorPrice(item)
 	if sell then options[#options + 1] = { how = "vendor", value = sell } end
 	local bestCraft, bestLearn
+	local memo = {}
 	for _, recipe in ipairs(Recipes.UsedIn(item)) do
 		local known = Seen.KnownByAnyone(recipe.spell)
 		if known or Seen.IsSeen(recipe.spell) then
-			local value = craftValue(c, recipe, item)
+			local value = craftValue(c, recipe, item, Advice.DEPTH, memo)
 			if value and known and (not bestCraft or value > bestCraft.value) then
 				bestCraft = { how = "craft", value = value, recipe = recipe }
 			elseif value and not known and (not bestLearn or value > bestLearn.value) then

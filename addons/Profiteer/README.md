@@ -149,7 +149,10 @@ Profiteer: Craft Arcanite Bar        22g
 ```
 
 Crafting counts recipes one of your characters knows: what the craft sells
-for, less the other reagents' cost, for each one of this item it uses.
+for, less the other reagents, for each one of this item it uses. The other
+reagents count at what they cost or what they'd bring used elsewhere (sold, or
+in another recipe you know), whichever is more, so a craft that would spend a
+mat better used another way gives way to the next best option.
 Bind-on-pickup items aren't offered for the AH. If a recipe nobody knows yet
 (but the game has shown exists) would get more from the item, it's suggested
 too, with what learning it costs and its profit a craft:
