@@ -13,6 +13,8 @@ All notable changes to Profiteer. The format follows
 
 ### Changed
 
+- The tooltip's advice stands out: a gap above it, and a headline with an icon
+  and a colour for selling on the AH, vendoring or crafting.
 - A Profiteer page in the game's settings (Options > AddOns, or `/pf settings`):
   the lowest AH price worth listing at, as a slider, and the tooltip advice,
   profit tags and minimap button as checkboxes.

@@ -168,7 +168,7 @@ they went: AH purchases, and sales of what was bought there.
 Item tooltips say what to do with the item, and what one brings each way:
 
 ```
-Profiteer: Craft Arcanite Bar (+120% vs AH)   22g
+[icon] CRAFT Arcanite Bar (+120% vs AH)      22g
   AH, after cut                      10g
   Vendor                              1s
 ```

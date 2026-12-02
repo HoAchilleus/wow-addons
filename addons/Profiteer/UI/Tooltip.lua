@@ -1,14 +1,15 @@
 -- Adds Profiteer's advice to item tooltips: the best thing to do with the
 -- item, and what one brings on the AH, at a vendor, or crafted.
 --
---   Profiteer: Craft Arcanite Bar          22g
+--   [icon] CRAFT Arcanite Bar              22g
 --     AH, after cut                         10g
 --     Vendor                                 1s
 --     Break even: AH is 8% above            20g   (items you crafted)
 --     Sell Arcanite Bar: wait, usually +12% on Thu
 --     Hold Shift for the stack of 20
 --
--- The "Sell" line is about selling what the best option sells: the item on
+-- A blank line sets it apart, and the headline has an icon and colour per
+-- action, to read at a glance. The "Sell" line is about selling what the best option sells: the item on
 -- the AH, or what the recommended craft makes (none when it's a vendor).
 --
 -- Holding Shift over a stack shows what the whole stack brings. The game's
@@ -53,6 +54,29 @@ local function describe(option, options)
 	if option.how == "vendor" then return "Vendor" end
 	local item = Recipes.Item(option.recipe.item)
 	return "Craft " .. (item and item.name or "it") .. edge(option, options)
+end
+
+-- The headline's icon and colour by action (a craft has its item's icon).
+local ACTIONS = {
+	auction = { label = "SELL ON AH", icon = "Interface\\Icons\\INV_Misc_Coin_02", color = { 1, 0.82, 0 } },
+	vendor = { label = "VENDOR", icon = "Interface\\Icons\\INV_Misc_Bag_10", color = { 1, 1, 1 } },
+	craft = { label = "CRAFT", icon = "Interface\\Icons\\Trade_Engineering", color = { 0.4, 0.8, 1 } },
+}
+
+-- The headline: what to do with the item, with its icon.
+local function headline(best, options, count)
+	local action = ACTIONS[best.how]
+	local label, icon = action.label, action.icon
+	if best.how == "craft" then
+		local made = best.recipe.item
+		local info = Recipes.Item(made)
+		label = label .. " " .. (info and info.name or "it")
+		icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(made) or icon
+	end
+	if count > 1 then label = label .. " x" .. count end
+	if best.how == "craft" then label = label .. edge(best, options) end
+	return { "|T" .. icon .. ":18:18|t " .. label, Format.Money(best.value * count), action.color,
+		best.value < 0 and RED or GREEN }
 end
 
 -- Money, in red when it's a loss.
@@ -123,8 +147,7 @@ function Tooltip.Lines(item, count, whole)
 	local lines = {}
 	local title = (whole and count > 1) and ("Profiteer (x" .. count .. ")") or "Profiteer"
 	if options.best then
-		lines[1] = { title .. ": " .. describe(options.best, options), Format.Money(options.best.value * times),
-			GOLD, figureColor(options.best.value, GREEN) }
+		lines[1] = headline(options.best, options, times)
 		for i = 2, #options do
 			lines[#lines + 1] = { "  " .. describe(options[i], options), Format.Money(options[i].value * times),
 				GREY, figureColor(options[i].value, WHITE) }
@@ -164,7 +187,9 @@ local function add(tooltip, item)
 	if not (item and enabled()) then return end
 	if issecretvalue and issecretvalue(item) then return end
 	local whole = IsShiftKeyDown and IsShiftKeyDown()
-	for _, line in ipairs(Tooltip.Lines(item, Tooltip.StackCount(tooltip), whole)) do
+	local lines = Tooltip.Lines(item, Tooltip.StackCount(tooltip), whole)
+	if #lines > 0 then tooltip:AddLine(" ") end   -- sets Profiteer's part apart
+	for _, line in ipairs(lines) do
 		local l, r = line[3], line[4]
 		tooltip:AddDoubleLine(Format.Coins(line[1]), Format.Coins(line[2]), l[1], l[2], l[3], r[1], r[2], r[3])
 	end

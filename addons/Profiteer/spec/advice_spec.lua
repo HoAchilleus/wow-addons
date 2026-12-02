@@ -10,12 +10,18 @@ describe("Profiteer advice", function()
 
 	-- A tooltip that records the lines added to it.
 	local function newTooltip()
-		local tooltip = { lines = {} }
+		local tooltip = { lines = {}, gaps = 0 }
+		function tooltip.AddLine(_, text)
+			assert(text == " " and #tooltip.lines == 0, "only a gap, above our lines")
+			tooltip.gaps = tooltip.gaps + 1
+		end
 		function tooltip.GetOwner() return tooltip.owner end
 		function tooltip.IsShown() return true end
 		function tooltip.RefreshData() refreshed = refreshed + 1 end
 		function tooltip.AddDoubleLine(_, left, right)
 			tooltip.raw = right
+			tooltip.icon = left:match("^|T(.-):18:18|t ") or tooltip.icon
+			left = left:gsub("^|T.-:18:18|t ", "")
 			tooltip.lines[#tooltip.lines + 1] = ns.Format.Plain(left) .. " = " .. ns.Format.Plain(right)
 		end
 		return tooltip
@@ -136,7 +142,7 @@ describe("Profiteer advice", function()
 			assert.are.same({ "vendor", "auction" }, hows(options))
 			assert.is_true(options[2].cheap)
 			tooltipHook(GameTooltip, { id = EARTHROOT })
-			assert.are.same({ "Profiteer: Vendor = 20c", "  AH, after cut (under 1s) = 57c" }, GameTooltip.lines)
+			assert.are.same({ "VENDOR = 20c", "  AH, after cut (under 1s) = 57c" }, GameTooltip.lines)
 		end)
 
 		it("counts what a craft makes at its vendor price when that's too cheap to list too", function()
@@ -162,7 +168,7 @@ describe("Profiteer advice", function()
 			prices[EARTHROOT] = 95                           -- 90c on the AH, 86c crafted, 20c at a vendor
 			assert.are.same({ "vendor", "auction", "craft" }, hows(ns.Advice.For(EARTHROOT)))
 			tooltipHook(GameTooltip, { id = EARTHROOT })
-			assert.are.equal("Profiteer: Vendor = 20c", GameTooltip.lines[1])
+			assert.are.equal("VENDOR = 20c", GameTooltip.lines[1])
 			assert.matches("%-5%%|r vs AH", GameTooltip.lines[3])
 		end)
 
@@ -273,7 +279,7 @@ describe("Profiteer advice", function()
 			know(ELIXIR)
 			tooltipHook(GameTooltip, { id = EARTHROOT })
 			assert.are.same({
-				"Profiteer: Craft Minor Troll's Blood Elixir (+54% vs AH) = 88c",   -- 88c against 57c
+				"CRAFT Minor Troll's Blood Elixir (+54% vs AH) = 88c",   -- 88c against 57c
 				"  AH, after cut = 57c",
 				"  Vendor = 20c",
 			}, GameTooltip.lines)
@@ -285,11 +291,28 @@ describe("Profiteer advice", function()
 			ns.Store.Recipe(ELIXIR).cost = 100                  -- 1s at the trainer
 			tooltipHook(GameTooltip, { id = EARTHROOT })
 			assert.are.same({
-				"Profiteer: AH, after cut = 57c",
+				"SELL ON AH = 57c",
 				"  Vendor = 20c",
 				"  Learn Minor Troll's Blood Elixir = 88c",
 				"    recipe 1s, 56c profit a craft = ",   -- Earthroot at 60c here
 			}, GameTooltip.lines)
+		end)
+
+		it("sets its part apart, and shows the action with an icon and colour", function()
+			tooltipHook(GameTooltip, { id = EARTHROOT })
+			assert.are.equal(1, GameTooltip.gaps)
+			assert.matches("INV_Misc_Coin_02", GameTooltip.icon)
+			assert.are.same({ 1, 0.82, 0 }, ns.Tooltip.Lines(EARTHROOT)[1][3])
+			know(ELIXIR)
+			assert.are.same({ 0.4, 0.8, 1 }, ns.Tooltip.Lines(EARTHROOT)[1][3])
+			wow.track("C_Item")
+			_G.C_Item = { GetItemIconByID = function(item) return item == OUTPUT and 134400 or nil end }
+			assert.matches("^|T134400:18:18|t CRAFT", ns.Tooltip.Lines(EARTHROOT)[1][1])
+		end)
+
+		it("adds no gap when it has nothing to say", function()
+			tooltipHook(GameTooltip, { id = 999999 })
+			assert.are.equal(0, GameTooltip.gaps)
 		end)
 
 		it("shows losses in red", function()
@@ -323,21 +346,21 @@ describe("Profiteer advice", function()
 				return "Earthroot", "|cffffffff|Hitem:" .. EARTHROOT .. "::::::::60:::::|h[Earthroot]|h|r"
 			end }
 			tooltipHook(GameTooltip, { id = ELIXIR })               -- the recipe's ID, not the item's
-			assert.are.equal("Profiteer: AH, after cut = 57c", GameTooltip.lines[1])
+			assert.are.equal("SELL ON AH = 57c", GameTooltip.lines[1])
 		end)
 
 		it("hints at the stack's worth, and shows it while Shift is held", function()
 			GameTooltip.owner = { count = 20 }
 			tooltipHook(GameTooltip, { id = EARTHROOT })
 			assert.are.same({
-				"Profiteer: AH, after cut = 57c",
+				"SELL ON AH = 57c",
 				"  Vendor = 20c",
 				"  Hold Shift for the stack of 20 = ",
 			}, GameTooltip.lines)
 			GameTooltip.lines, shift = {}, true
 			tooltipHook(GameTooltip, { id = EARTHROOT })
 			assert.are.same({
-				"Profiteer (x20): AH, after cut = 11s 40c",
+				"SELL ON AH x20 = 11s 40c",
 				"  Vendor = 4s",
 			}, GameTooltip.lines)
 		end)
