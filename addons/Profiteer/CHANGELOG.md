@@ -6,6 +6,11 @@ All notable changes to Profiteer. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Tooltips of items you crafted show the break-even price: what to list one at
+  to get back what its mats cost, after the AH cut, and how the AH compares.
+
 ### Changed
 
 - A Profiteer page in the game's settings (Options > AddOns, or `/pf settings`):
@@ -13,8 +18,8 @@ All notable changes to Profiteer. The format follows
   profit tags and minimap button as checkboxes.
 - Tooltips don't advise the AH for items under 10s each (`/pf minah` changes
   it): a vendor or a craft instead, with the AH line marked "under 10s".
-  A craft's output too cheap to list counts at its vendor price, its edge
-  compares with the vendor, and there's no AH sell-timing line for it.
+  A craft's output too cheap to list counts at its vendor price, with no AH
+  sell-timing line. A craft still has to bring more than the AH would.
 - Hovering a column header, or a figure in the details panel, says in a few
   words what it means (cash profit against craft profit, margin, listed...).
 - Item tooltips in the profession window (a recipe's reagents and what it

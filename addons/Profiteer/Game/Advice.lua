@@ -123,7 +123,8 @@ end
 -- with .best the first. Crafting counts recipes one of your characters knows.
 -- The AH is only the best when its price is at least Advice.MinAuction() (or
 -- there's nothing else): selling cheap things there isn't worth the bother.
--- It's still listed, marked .cheap.
+-- It's still listed, marked .cheap, and a craft still has to beat it: one that
+-- brings less than simply listing the item is never the best.
 -- .learn is a recipe nobody knows yet (but the game has shown exists) that
 -- would get more from the item than any of those, if there is one:
 --   { recipe, value (per item), profit (per craft), cost (to learn, or nil), from }
@@ -154,17 +155,33 @@ function Advice.For(item, c)
 	end
 	if bestCraft then options[#options + 1] = bestCraft end
 	table.sort(options, function(a, b) return a.value > b.value end)
+	local most, auction = options[1], nil
 	for i, option in ipairs(options) do
-		if not option.cheap then
+		if option.how == "auction" then auction = option end
+		local beaten = option.how == "craft" and auction
+		if not option.cheap and not beaten then
 			table.insert(options, 1, table.remove(options, i))
 			break
 		end
 	end
 	options.best = options[1]
-	if bestLearn and (not options.best or bestLearn.value > options.best.value) then
+	if bestLearn and (not options.best or bestLearn.value > most.value) then
 		bestLearn.profit = c:Evaluate(bestLearn.recipe).profit
 		bestLearn.cost, bestLearn.from = Prices.LearnCost(bestLearn.recipe)
 		options.learn = bestLearn
 	end
 	return options
+end
+
+-- What to list one of a crafted item at to get back the gold paid for its
+-- mats, after the AH cut (averaged over the crafted ones the ledger holds):
+--   { price, count, est, auction (the AH price now, or nil) }
+-- Nil when none were crafted, the mats were all free, or it can't be listed.
+function Advice.BreakEven(item)
+	if bindsOnPickup(item) then return nil end
+	local cash, count, est = ns.Ledger.CraftedCost(item)
+	if not cash or cash <= 0 then return nil end
+	-- Rounded up; the tiny allowance keeps 95 / 0.95 from becoming 101.
+	local price = math.ceil(cash / (1 - AH_CUT) - 1e-6)
+	return { price = price, count = count, est = est, auction = AuctionatorSource.Price(item) }
 end

@@ -148,10 +148,31 @@ describe("Profiteer advice", function()
 			local craft = ns.Advice.For(EARTHROOT).best
 			assert.are.same({ "craft", "vendor" }, { craft.how, craft.sellTo })
 			tooltipHook(GameTooltip, { id = EARTHROOT })
-			assert.matches("vs vendor%)", GameTooltip.lines[1])      -- not against the AH it won't use
+			assert.matches("%+19%% vs AH%)", GameTooltip.lines[1])   -- 68c against 57c
 			for _, line in ipairs(GameTooltip.lines) do
 				assert.is_nil(line:match("^  Sell"))                    -- no AH timing for a vendor sale
 			end
+		end)
+
+		it("doesn't advise a craft that brings less than listing the mat, however cheap", function()
+			ProfiteerDB.settings.minAuction = 100
+			prices[OUTPUT] = 195
+			ns.Data.Items[OUTPUT][4] = 0                     -- only the AH buys the elixir
+			know(ELIXIR)
+			prices[EARTHROOT] = 95                           -- 90c on the AH, 86c crafted, 20c at a vendor
+			assert.are.same({ "vendor", "auction", "craft" }, hows(ns.Advice.For(EARTHROOT)))
+			tooltipHook(GameTooltip, { id = EARTHROOT })
+			assert.are.equal("Profiteer: Vendor = 20c", GameTooltip.lines[1])
+			assert.matches("%-5%%|r vs AH", GameTooltip.lines[3])
+		end)
+
+		it("doesn't suggest learning a recipe that brings less than listing the mat", function()
+			ProfiteerDB.settings.minAuction = 100
+			ns.Seen.Mark(ELIXIR, "trainer", ns.Store.Today())
+			prices[EARTHROOT] = 95
+			assert.is_nil(ns.Advice.For(EARTHROOT).learn)
+			prices[EARTHROOT] = 60
+			assert.are.equal(ELIXIR, ns.Advice.For(EARTHROOT).learn.recipe.spell)
 		end)
 
 		it("still says AH when it's the only way to sell", function()
@@ -171,6 +192,64 @@ describe("Profiteer advice", function()
 			assert.matches("Give an amount", wow.printed[#wow.printed])
 			SlashCmdList.PROFITEER("minah 0")
 			assert.are.equal(0, ProfiteerDB.settings.minAuction)
+		end)
+	end)
+
+	describe("the break-even price of crafted items", function()
+		local ctx = { t = 1, who = "Crafter-5106" }
+		-- The other two mats cost 5c each.
+		local function buyAndCraft(earthroot)
+			local recipe = ns.Recipes.Get(ELIXIR)
+			for _, reagent in ipairs(recipe.reagents) do
+				local paid = reagent.item == EARTHROOT and earthroot or 5
+				ns.Ledger.Buy(ctx, "buy_ah", reagent.item, reagent.count, paid)
+			end
+			ns.Ledger.Craft(ctx, recipe, 1)
+		end
+		local function line()
+			GameTooltip.lines = {}
+			tooltipHook(GameTooltip, { id = OUTPUT })
+			for _, text in ipairs(GameTooltip.lines) do
+				if text:match("Break even") then return text end
+			end
+		end
+
+		it("covers what the mats cost and the AH cut", function()
+			buyAndCraft(10490)                               -- 1g 5s in all
+			prices[OUTPUT] = 10000
+			assert.are.equal("  Break even: AH is 10% below = 1g 10s 53c", line())
+			prices[OUTPUT] = 12000
+			assert.are.equal("  Break even: AH is 8% above = 1g 10s 53c", line())
+			prices[OUTPUT] = nil
+			assert.are.equal("  Break even = 1g 10s 53c", line())
+		end)
+
+		it("is exact when it divides evenly, and averages your batches", function()
+			buyAndCraft(85)                                  -- 95c in all
+			assert.are.equal(100, ns.Advice.BreakEven(OUTPUT).price)
+			buyAndCraft(275)                                 -- 285c: 190c on average
+			assert.are.equal(200, ns.Advice.BreakEven(OUTPUT).price)
+		end)
+
+		it("covers the whole stack while Shift is held", function()
+			buyAndCraft(85)
+			GameTooltip.owner, shift, prices[OUTPUT] = { count = 5 }, true, nil
+			assert.are.equal("  Break even = 5s", line())
+		end)
+
+		it("says when a mat's cost had to be estimated", function()
+			ns.Ledger.Craft({ t = 1, who = "x", market = function() return 10 end }, ns.Recipes.Get(ELIXIR), 1)
+			assert.matches("Break even %(est%.%)", line())
+		end)
+
+		it("isn't there for free mats, or items you didn't craft", function()
+			assert.is_nil(line())
+			ns.Ledger.Buy(ctx, "buy_ah", OUTPUT, 1, 500)
+			assert.is_nil(line())
+			local recipe = ns.Recipes.Get(ELIXIR)
+			for _, reagent in ipairs(recipe.reagents) do ns.Ledger.Farm(ctx, reagent.item, reagent.count) end
+			ns.Ledger.Craft(ctx, recipe, 1)
+			assert.is_nil(line())
 		end)
 	end)
 

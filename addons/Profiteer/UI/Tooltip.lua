@@ -4,6 +4,7 @@
 --   Profiteer: Craft Arcanite Bar          22g
 --     AH, after cut                         10g
 --     Vendor                                 1s
+--     Break even: AH is 8% above            20g   (items you crafted)
 --     Sell Arcanite Bar: wait, usually +12% on Thu
 --     Hold Shift for the stack of 20
 --
@@ -36,11 +37,7 @@ end
 local function edge(craft, options)
 	local sell
 	for _, option in ipairs(options) do
-		-- Not an AH price too low to list at, unless there's nothing else.
-		if option.how ~= "craft" and (not sell or (sell.cheap and not option.cheap)
-			or (option.value > sell.value and (sell.cheap or not option.cheap))) then
-			sell = option
-		end
+		if option.how ~= "craft" and (not sell or option.value > sell.value) then sell = option end
 	end
 	if not sell or sell.value <= 0 then return "" end
 	local pct = math.floor((craft.value / sell.value - 1) * 100 + 0.5)
@@ -98,6 +95,24 @@ local function timingLine(best, item)
 	return { label .. timing.text, "", TIMING_COLORS[timing.kind] or GREY, GREY }
 end
 
+-- For an item you crafted: what to list it at to get back what its mats cost,
+-- and how the AH price compares (red when selling now would lose gold).
+local function breakEvenLine(item, times)
+	local even = Advice.BreakEven(item)
+	if not even then return nil end
+	local label, color = "  Break even", GREY
+	if even.est then label = label .. " (est.)" end
+	if even.auction then
+		local ratio = even.auction / even.price - 1
+		if ratio < 0 then
+			label, color = label .. string.format(": AH is %d%% below", math.ceil(-ratio * 100)), RED
+		else
+			label, color = label .. string.format(": AH is %d%% above", math.floor(ratio * 100)), GREEN
+		end
+	end
+	return { label, Format.Money(even.price * times), color, WHITE }
+end
+
 -- The lines to add for `count` of an item (a stack; 1 if not), each
 -- { left, right, leftColor, rightColor }; none when there's no price at all.
 -- With `whole`, the figures are for the whole stack.
@@ -118,6 +133,11 @@ function Tooltip.Lines(item, count, whole)
 	if options.learn then
 		if not options.best then lines[1] = { title, "", GOLD, GOLD } end
 		for _, line in ipairs(learnLines(options.learn, times)) do lines[#lines + 1] = line end
+	end
+	local breakEven = breakEvenLine(item, times)
+	if breakEven then
+		if #lines == 0 then lines[1] = { title, "", GOLD, GOLD } end
+		lines[#lines + 1] = breakEven
 	end
 	local timing = timingLine(options.best, item)
 	if timing then lines[#lines + 1] = timing end

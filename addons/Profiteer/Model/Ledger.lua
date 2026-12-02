@@ -12,7 +12,7 @@
 --   craft profit  proceeds - value: what you made over selling the mats
 --
 -- ProfiteerDB.ledger = {
---   lots = { [item] = { { n, cash, value, src, spell, t }, ... } },   oldest first
+--   lots = { [item] = { { n, cash, value, src, spell, t, est }, ... } },   oldest first
 --   events = { { t, who, kind, item, n, money, cash, value, est, from, spells, spell }, ... },
 --   names = { [name] = item },   for invoices that only name the item
 -- }
@@ -37,11 +37,12 @@ local function db()
 end
 Ledger.DB = db
 
--- Adds `n` of an item at `cash` and `value` per item.
-function Ledger.Add(item, n, cash, value, src, spell, t)
+-- Adds `n` of an item at `cash` and `value` per item (`est` if that's partly
+-- estimated).
+function Ledger.Add(item, n, cash, value, src, spell, t, est)
 	if n <= 0 then return end
 	local lots = db().lots[item] or {}
-	lots[#lots + 1] = { n = n, cash = cash, value = value, src = src, spell = spell, t = t }
+	lots[#lots + 1] = { n = n, cash = cash, value = value, src = src, spell = spell, t = t, est = est or nil }
 	db().lots[item] = lots
 end
 
@@ -50,6 +51,20 @@ function Ledger.Held(item)
 	local total = 0
 	for _, lot in ipairs(db().lots[item] or {}) do total = total + lot.n end
 	return total
+end
+
+-- What the crafted ones the ledger holds cost in gold paid for their mats:
+-- the average each, how many, and whether that's partly estimated. Nil when
+-- it holds none.
+function Ledger.CraftedCost(item)
+	local n, cash, est = 0, 0, false
+	for _, lot in ipairs(db().lots[item] or {}) do
+		if lot.src == "craft" then
+			n, cash, est = n + lot.n, cash + lot.n * lot.cash, est or lot.est == true
+		end
+	end
+	if n <= 0 then return nil end
+	return cash / n, n, est
 end
 
 -- Takes `n` of an item, oldest batches first. Items the ledger doesn't hold
@@ -66,6 +81,7 @@ function Ledger.Take(item, n, fallback)
 		local used = math.min(n, lot.n)
 		out.cash = out.cash + used * lot.cash
 		out.value = out.value + used * lot.value
+		out.est = out.est or lot.est == true
 		out.from[lot.src] = (out.from[lot.src] or 0) + used
 		if lot.spell then
 			local part = out.spells[lot.spell] or { n = 0, cash = 0, value = 0 }
@@ -122,7 +138,7 @@ function Ledger.Craft(ctx, recipe, made)
 		cash, value, est = cash + used.cash, value + used.value, est or used.est
 	end
 	made = math.max(1, made or recipe.count)
-	Ledger.Add(recipe.item, made, cash / made, value / made, "craft", recipe.spell, ctx.t)
+	Ledger.Add(recipe.item, made, cash / made, value / made, "craft", recipe.spell, ctx.t, est)
 	return record({
 		t = ctx.t, who = ctx.who, kind = "craft", item = recipe.item, n = made, money = 0,
 		cash = cash, value = value, est = est or nil, spell = recipe.spell,

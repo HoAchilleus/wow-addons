@@ -189,12 +189,18 @@ too, with what learning it costs and its profit a craft:
     recipe 50g, 12g profit a craft
 ```
 
+On items you crafted, **Break even** is what to list one at to get back the
+gold you paid for its mats, after the AH cut (not the deposit). It's the average
+over the crafted ones the ledger holds; farmed mats count as free, and "(est.)"
+means a mat's cost wasn't known. It turns red when the AH price is below it.
+
 Over a stack, hold **Shift** to see what the whole stack brings (the tooltip
 says so when there's a stack). The game's own "Sell Price" line is left off, as
 the vendor price is in Profiteer's lines. `/pf tooltip` turns all of this off.
 
 Things too cheap to bother listing aren't sent to the AH: under 10s each, the
-advice is a vendor or a craft instead, and the AH line says "under 10s".
+advice is a vendor instead, or a craft if it brings more than the AH would, and
+the AH line says "under 10s".
 Set the amount in Options > AddOns > Profiteer (or `/pf minah 25s`; a plain
 number is silver, and `0` turns it off).
 
