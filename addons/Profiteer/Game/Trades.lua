@@ -50,14 +50,14 @@ local byName
 
 -- Remembers an item's name, so a later invoice naming it can be matched.
 function Trades.LearnName(item, name)
-	if not (item and name) then return end
+	if not item or not name or name == "" then return end
 	local names = Ledger.DB().names or {}
 	names[name] = item
 	Ledger.DB().names = names
 end
 
 function Trades.ItemByName(name)
-	if not name then return nil end
+	if not name or name == "" then return nil end
 	if not byName then
 		byName = {}
 		for id, row in pairs(ns.Data.Items) do byName[row[1]] = byName[row[1]] or id end
@@ -80,6 +80,22 @@ function Trades.Pattern(format)
 	return "^" .. escaped .. "$"
 end
 local subjectPattern = Trades.Pattern
+
+-- What a sale was when its invoice has no name (the game may still be loading
+-- the item): from the mail's subject, or else its price.
+local function soldItem(subject, n, bid)
+	local pattern = Trades.Pattern(AUCTION_SOLD_MAIL_SUBJECT)
+	local name = pattern and subject and subject:match(pattern)
+	local item = name and (Trades.ItemByName(name) or Trades.ItemByName(name:match("^(.-) %(%d+%)$")))
+	return item or Ledger.GuessSold(n, (bid or 0) / n, AuctionatorSource.Price)
+end
+
+-- Asks for each invoice as the mail arrives, so the game has the items' names
+-- by the time the mail is collected.
+function Trades.LoadInvoices()
+	if not (GetInboxNumItems and GetInboxInvoiceInfo) then return end
+	for index = 1, GetInboxNumItems() do GetInboxInvoiceInfo(index) end
+end
 
 local MAX_ATTACHMENTS = 16
 
@@ -107,10 +123,15 @@ function Trades.OnCollect(index, taking, slot)
 	local ctx = context()
 
 	if invoiceType == "seller" and taking ~= "item" and (money or 0) > 0 then
-		local item = Trades.ItemByName(itemName)
-		if item then
-			return recorded(Ledger.Sell(ctx, "sell_ah", item, count or 1, (bid or 0) - (consignment or 0)))
+		local n, proceeds = count or 1, (bid or 0) - (consignment or 0)
+		local item
+		if itemName and itemName ~= "" then
+			item = Trades.ItemByName(itemName)
+		else
+			item = soldItem(subject, n, bid)
+			if not item then return recorded(Ledger.SellUnknown(ctx, "sell_ah", n, proceeds)) end
 		end
+		if item then return recorded(Ledger.Sell(ctx, "sell_ah", item, n, proceeds)) end
 	elseif invoiceType == "buyer" and taking ~= "money" and hasItem then
 		-- The invoice is for everything bought, which may come as several
 		-- stacks: pay for the ones taken now.
@@ -294,5 +315,6 @@ Events.OnLoad(Trades.Init)
 Events.On("PLAYER_LOGIN", function() Trades.RecordGold() end)
 Events.On("PLAYER_MONEY", function() Trades.RecordGold() end)
 Events.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell) Trades.OnSpellcast(unit, spell) end)
+Events.On("MAIL_INBOX_UPDATE", function() Trades.LoadInvoices() end)
 Events.On("CHAT_MSG_LOOT", function(text) Trades.OnLoot(text) end)
 Events.On("NEW_RECIPE_LEARNED", function(spell) Trades.OnRecipeLearned(spell) end)

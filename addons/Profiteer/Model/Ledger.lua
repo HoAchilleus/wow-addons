@@ -155,6 +155,36 @@ function Ledger.Sell(ctx, kind, item, n, proceeds)
 	})
 end
 
+-- Sold `n` of something that couldn't be identified: counted as making
+-- nothing either way, as what it cost isn't known.
+Ledger.UNKNOWN = 0   -- its item
+function Ledger.SellUnknown(ctx, kind, n, proceeds)
+	return record({
+		t = ctx.t, who = ctx.who, kind = kind, item = Ledger.UNKNOWN, n = n, money = proceeds,
+		cash = proceeds, value = proceeds, est = true, from = { unknown = n },
+	})
+end
+
+-- The item a sale of `n` at `unit` each (before the AH cut) must have been,
+-- when its name is missing: the only one the ledger holds enough of, for which
+-- `range(item)` (its lowest and highest price then) takes in that price.
+-- Nil for small sales, as too many things could fit.
+Ledger.GUESS_MIN = 5
+function Ledger.GuessSold(n, unit, range)
+	if n < Ledger.GUESS_MIN then return nil end
+	local found
+	for item in pairs(db().lots) do
+		if Ledger.Held(item) >= n then
+			local low, high = range(item)
+			if low and unit >= low * 0.98 and unit <= math.max(low, high or low) * 1.02 then
+				if found then return nil end
+				found = item
+			end
+		end
+	end
+	return found
+end
+
 -- Learned a recipe from a trainer, paying `fee`.
 function Ledger.LearnAtTrainer(ctx, recipe, fee)
 	return record({

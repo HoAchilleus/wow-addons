@@ -517,8 +517,10 @@ local function buildTable()
 		button:SetScript("OnEnter", function(self)
 			local row = self.row
 			if not (row and GameTooltip and GameTooltip.SetItemByID) then return end
+			local item = row.recipe and row.recipe.item or row.event and row.event.item or row.item
+			if not item or item == ns.Ledger.UNKNOWN then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetItemByID(row.recipe and row.recipe.item or row.event and row.event.item or row.item)
+			GameTooltip:SetItemByID(item)
 			GameTooltip:Show()
 		end)
 		button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)

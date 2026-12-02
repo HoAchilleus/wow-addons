@@ -69,6 +69,7 @@ end
 
 -- An item's name, even one the recipe data doesn't know (a flip).
 function LedgerView.ItemName(item)
+	if item == Ledger.UNKNOWN then return "Unknown item", 0 end
 	local info = Recipes.Item(item)
 	if info then return info.name, info.quality end
 	for name, id in pairs(Ledger.DB().names or {}) do

@@ -35,6 +35,9 @@ All notable changes to Profiteer. The format follows
 
 ### Fixed
 
+- Sales whose invoice had no item name yet were put down to the wrong item, and
+  its cost taken off them. They're now matched by subject or price, or shown as
+  "Unknown item" with no profit or loss. Past ones are put right.
 - A purchase that came as several stacks in one mail was charged in full for
   each stack. Past ones are put right, with what was made from them.
 

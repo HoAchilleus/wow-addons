@@ -57,6 +57,25 @@ describe("Profiteer ledger repair", function()
 		end
 	end)
 
+	it("gives sales put down to the wrong item the right one, or none", function()
+		price(10)
+		ns.Ledger.Buy(ctx, "buy_ah", EARTHROOT, 43, 86)
+		local WRONG = 13146
+		ctx.market = function() return 40000 end
+		ns.Ledger.Sell(ctx, "sell_ah", WRONG, 43, 408)   -- 10c each, after the cut
+		ns.Ledger.Sell(ctx, "sell_ah", WRONG, 1, 222)
+		ns.Ledger.Farm(ctx, WRONG, 1)
+		ns.Ledger.Sell(ctx, "sell_ah", WRONG, 1, 30000)  -- a real one
+		ProfiteerDB.ledger.names = { [""] = WRONG }
+		assert.are.equal(2, ns.LedgerRepair.BlankNames())
+		local events = ProfiteerDB.ledger.events
+		assert.are.same({ EARTHROOT, 86 }, { events[2].item, events[2].cash })
+		assert.are.same({ 0, 222 }, { events[3].item, events[3].cash })
+		assert.are.equal(WRONG, events[5].item)
+		assert.are.equal(0, ns.Ledger.Held(EARTHROOT))
+		assert.are.equal(0, ns.LedgerRepair.BlankNames())
+	end)
+
 	it("runs once", function()
 		price(10)
 		buyStacks()

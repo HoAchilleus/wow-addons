@@ -118,6 +118,37 @@ describe("Profiteer trades", function()
 			assert.are.same({ "sell_ah", OUTPUT, 2, 380, 300 }, { sale.kind, sale.item, sale.n, sale.money, sale.cash })
 		end)
 
+		it("works out a sale with no name on its invoice", function()
+			_G.AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
+			wow.track("AUCTION_SOLD_MAIL_SUBJECT")
+			ns.Trades.LearnName(12345, "")                   -- never learned
+			assert.is_nil(ns.Trades.ItemByName(""))
+			local function sell(subject, n, bid)
+				mail[1] = { subject = subject, money = bid, invoice = { type = "seller", name = "", bid = bid, count = n } }
+				_G.TakeInboxMoney(1)
+				return last()
+			end
+			assert.are.equal(EARTHROOT, sell("Auction successful: Earthroot (2)", 2, 40).item)
+			-- By its price: the only thing held in that number that sells for it.
+			ns.Ledger.Buy({ t = 1 }, "buy_ah", OUTPUT, 10, 300)
+			ns.Ledger.Buy({ t = 1 }, "buy_ah", EARTHROOT, 10, 100)
+			local sale = sell("", 6, 1200)
+			assert.are.same({ OUTPUT, 180 }, { sale.item, sale.cash })
+			-- Nothing fits: no profit either way, rather than another item's cost.
+			sale = sell("", 6, 99)
+			assert.are.same({ 0, 99, 99 }, { sale.item, sale.money, sale.cash })
+			assert.are.equal("Unknown item", (ns.LedgerView.ItemName(sale.item)))
+		end)
+
+		it("loads invoices as the mail arrives", function()
+			local asked = {}
+			_G.GetInboxNumItems = function() return 2 end
+			_G.GetInboxInvoiceInfo = function(i) asked[#asked + 1] = i end
+			wow.track("GetInboxNumItems")
+			wow.fire("MAIL_INBOX_UPDATE")
+			assert.are.same({ 1, 2 }, asked)
+		end)
+
 		it("matches sold items by names it has learned", function()
 			mail[1] = { item = 999001, count = 1, name = "Shiny Flip",
 				invoice = { type = "buyer", name = "Shiny Flip", bid = 100 } }

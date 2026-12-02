@@ -1,7 +1,8 @@
--- One-time repair of purchases recorded by early versions: a purchase that
--- came as several stacks in one mail had its whole price put on each stack.
--- Shares the price out among the stacks, and takes the difference off
--- everything made from them.
+-- One-time repairs of what early versions recorded wrongly.
+--   stacks       a purchase that came as several stacks in one mail had its
+--                whole price put on each: shares it out among them, and takes
+--                the difference off everything made from them
+--   blank names  sales put down to the wrong item; see BlankNames
 local _, ns = ...
 local Ledger, Recipes, Store = ns.Ledger, ns.Recipes, ns.Store
 
@@ -10,18 +11,21 @@ ns.LedgerRepair = LedgerRepair
 
 LedgerRepair.SPAN = 60   -- seconds apart the stacks of one mail may be collected
 
--- The item's lowest AH price on a day, or the nearest one known.
-local function priceOn(item, day)
-	local price, distance
+local AH_CUT = 0.05
+
+-- The item's lowest and highest AH price on a day, or the nearest one known.
+local function pricesOn(item, day)
+	local price, highest, distance
 	for _, realm in pairs(ProfiteerDB.realms or {}) do
 		for d, record in pairs(realm.history and realm.history[item] or {}) do
 			local low = type(record) == "string" and tonumber(record:match("^(%d+)"))
 			if low and low > 0 and (not distance or math.abs(d - day) < distance) then
 				price, distance = low, math.abs(d - day)
+				highest = tonumber(record:match("^%d+:(%d+)"))
 			end
 		end
 	end
-	return price
+	return price, highest
 end
 
 local function alike(a, b)
@@ -41,7 +45,7 @@ local function sharePrices(events)
 				if alike(event, events[j]) then group[#group + 1] = events[j] end
 			end
 			for _, e in ipairs(group) do done[e] = true end
-			local price = #group > 1 and priceOn(event.item, Store.DayOf(event.t))
+			local price = #group > 1 and pricesOn(event.item, Store.DayOf(event.t))
 			local unit = -event.money / event.n
 			-- Nearer in proportion: below the geometric middle of the two.
 			if price and price < unit / math.sqrt(#group) then
@@ -113,6 +117,33 @@ local function correct(events, over)
 	end
 end
 
+-- Early versions could learn the name "" for an item, and then put every sale
+-- whose invoice had no name yet down to it. Gives each the item it must have
+-- been, or none. Returns how many it corrected.
+function LedgerRepair.BlankNames()
+	local ledger = ProfiteerDB.ledger
+	local wrong = ledger and ledger.names and ledger.names[""]
+	if not wrong then return 0 end
+	ledger.names[""] = nil
+	local count = 0
+	for _, e in ipairs(ledger.events) do
+		-- Ones it really held came from somewhere.
+		if e.kind == "sell_ah" and e.item == wrong and e.from and e.from.unknown == e.n then
+			local day = Store.DayOf(e.t)
+			local item = Ledger.GuessSold(e.n, e.money / (1 - AH_CUT) / e.n, function(i) return pricesOn(i, day) end)
+			if item then
+				local used = Ledger.Take(item, e.n)
+				e.item, e.cash, e.value, e.est, e.from = item, used.cash, used.value, used.est or nil, used.from
+				e.spells = next(used.spells) and used.spells or nil
+			else
+				e.item, e.cash, e.value, e.est = Ledger.UNKNOWN, e.money, e.money, true
+			end
+			count = count + 1
+		end
+	end
+	return count
+end
+
 -- Returns how many purchases it corrected.
 function LedgerRepair.Run()
 	if ProfiteerDB.stacksRepaired then return 0 end
@@ -127,3 +158,4 @@ function LedgerRepair.Run()
 end
 
 ns.Events.OnLoad(LedgerRepair.Run)
+ns.Events.OnLoad(LedgerRepair.BlankNames)

@@ -44,7 +44,7 @@ files["addons/Profiteer/**/*.lua"] = {
 		"ProfessionsFrame", "ScrollBoxListMixin", "IsShiftKeyDown", "GetBuildInfo",
 		"tinsert", "UISpecialFrames", "GameTooltip", "ItemRefTooltip", "TooltipDataProcessor", "Minimap",
 		"GetCursorPosition", "geterrorhandler", "GetTime", "debugprofilestop", "TooltipUtil", "Settings", "MinimalSliderWithSteppersMixin", "C_AuctionHouse",
-		"GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "ATTACHMENTS_MAX_RECEIVE", "BuyMerchantItem", "MerchantFrame",
+		"GetInboxNumItems", "AUCTION_SOLD_MAIL_SUBJECT", "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "ATTACHMENTS_MAX_RECEIVE", "BuyMerchantItem", "MerchantFrame",
 		"C_Container", "C_Item", "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT",
 		"LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "date", "BuyTrainerService", "GetMoney",
 		"time", "GetRealmName", "UnitName", "UnitFactionGroup", "UnitGUID",
