@@ -65,7 +65,7 @@ describe("Profiteer settings page", function()
 		local order = {}
 		for i, control in ipairs(fake.controls) do order[i] = control.kind .. " " .. control.key end
 		assert.are.same({ "checkbox tooltip", "slider minAuction", "checkbox professionTags",
-			"checkbox vendorGlow", "checkbox minimap" }, order)
+			"checkbox vendorMark", "checkbox minimap" }, order)
 	end)
 
 	it("keeps each setting in Profiteer's saved settings, with its default", function()

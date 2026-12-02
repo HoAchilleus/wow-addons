@@ -1,5 +1,5 @@
--- While a vendor is open, a gold glow around the items in your bags that the
--- tooltip advises selling to one. Works on Baganator's bags. /pf vendor turns
+-- While a vendor is open, an icon at the top right of the items in your bags
+-- that the tooltip advises selling to one. Works on Baganator's bags. /pf vendor turns
 -- it off.
 --
 -- Baganator's item buttons are reused as bags change: each one is checked
@@ -8,22 +8,21 @@
 local _, ns = ...
 local Advice, Batches, Store, Events = ns.Advice, ns.Batches, ns.Store, ns.Events
 
-local VendorGlow = {}
-ns.VendorGlow = VendorGlow
+local VendorMark = {}
+ns.VendorMark = VendorMark
 
-local TEXTURE = "Interface\\Buttons\\UI-ActionButton-Border"
-local SCALE = 1.7                -- the texture has a wide empty edge
-local COLOR = { 1, 0.75, 0 }
+local TEXTURE = "Interface\\GossipFrame\\VendorGossipIcon"   -- the game's own for vendors
+local SCALE = 0.45               -- of the button's size
 local LAST_BAG = 5               -- 0 the backpack, 1-4 bags, 5 the reagent bag
-local BATCH = "vendorglow"
+local BATCH = "vendormark"
 
 local buttons, known = {}, {}    -- every item button, as a list and a set
-local glows = {}                 -- [button] = its glow
+local icons = {}                 -- [button] = its icon
 local verdicts = {}              -- [item] = whether to sell it to a vendor
 local open, queued = false, false
 
 -- Whether the advice for an item is to sell it to a vendor.
-function VendorGlow.IsForVendor(item)
+function VendorMark.IsForVendor(item)
 	if verdicts[item] == nil then
 		local best = Advice.For(item).best
 		verdicts[item] = best ~= nil and best.how == "vendor"
@@ -44,41 +43,39 @@ local function itemOf(button)
 end
 
 local function show(button, shown)
-	local glow = glows[button]
+	local icon = icons[button]
 	if not shown then
-		if glow then glow:Hide() end
+		if icon then icon:Hide() end
 		return
 	end
-	if not glow then
-		glow = button:CreateTexture(nil, "OVERLAY", nil, 7)
-		glow:SetTexture(TEXTURE)
-		glow:SetBlendMode("ADD")
-		glow:SetVertexColor(unpack(COLOR))
-		glow:SetPoint("CENTER")
-		glows[button] = glow
+	if not icon then
+		icon = button:CreateTexture(nil, "OVERLAY", nil, 7)
+		icon:SetTexture(TEXTURE)
+		icon:SetPoint("TOPRIGHT")
+		icons[button] = icon
 	end
-	glow:SetSize(button:GetWidth() * SCALE, button:GetHeight() * SCALE)
-	glow:Show()
+	icon:SetSize(button:GetWidth() * SCALE, button:GetHeight() * SCALE)
+	icon:Show()
 end
 
 local function enabled()
-	return open and Store.Setting("vendorGlow")
+	return open and Store.Setting("vendorMark")
 end
 
 local function paint(button)
 	local item = enabled() and itemOf(button)
-	show(button, item and VendorGlow.IsForVendor(item))
+	show(button, item and VendorMark.IsForVendor(item))
 end
 
 -- Checks every button again: straight off to clear them, otherwise a slice
 -- per frame.
-function VendorGlow.Refresh()
+function VendorMark.Refresh()
 	queued = false
 	if enabled() then
 		Batches.Run(BATCH, buttons, paint)
 	else
 		Batches.Stop(BATCH)
-		for button in pairs(glows) do show(button, false) end
+		for button in pairs(icons) do show(button, false) end
 	end
 end
 
@@ -90,7 +87,7 @@ local function filled(button)
 		show(button, false)
 		if not queued then   -- the whole bag is often filled in at once
 			queued = true
-			C_Timer.After(0, VendorGlow.Refresh)
+			C_Timer.After(0, VendorMark.Refresh)
 		end
 	else
 		paint(button)
@@ -106,7 +103,7 @@ local function add(details)
 end
 
 -- Finds Baganator's item buttons, those it has and those it makes later.
-function VendorGlow.Hook()
+function VendorMark.Hook()
 	local skins = Baganator and Baganator.API and Baganator.API.Skins
 	if not (skins and skins.GetAllFrames and skins.RegisterListener) then return false end
 	for _, details in ipairs(skins.GetAllFrames()) do add(details) end
@@ -115,25 +112,25 @@ function VendorGlow.Hook()
 end
 
 -- /pf vendor
-function VendorGlow.Toggle()
+function VendorMark.Toggle()
 	local settings = Store.DB().settings
-	settings.vendorGlow = not settings.vendorGlow
-	VendorGlow.Refresh()
-	return settings.vendorGlow
+	settings.vendorMark = not settings.vendorMark
+	VendorMark.Refresh()
+	return settings.vendorMark
 end
 
 local function forget()
 	verdicts = {}
-	if open then VendorGlow.Refresh() end
+	if open then VendorMark.Refresh() end
 end
 
-Events.On("PLAYER_LOGIN", function() VendorGlow.Hook() end)
+Events.On("PLAYER_LOGIN", function() VendorMark.Hook() end)
 Events.On("MERCHANT_SHOW", function()
 	open = true
 	forget()
 end)
 Events.On("MERCHANT_CLOSED", function()
 	open = false
-	VendorGlow.Refresh()
+	VendorMark.Refresh()
 end)
 Events.On(Events.PRICES_UPDATED, forget)

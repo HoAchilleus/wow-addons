@@ -25,7 +25,7 @@ Store.DEFAULTS = {
 	minimapAngle = 200,     -- where on the minimap's edge, in degrees (0 is east)
 	tooltip = true,         -- advice on item tooltips
 	professionTags = true,  -- profit against each recipe in the profession window
-	vendorGlow = true,      -- a glow around what to sell, while a vendor is open
+	vendorMark = true,      -- an icon on what to sell, while a vendor is open
 	minAuction = 1000,      -- copper: an AH price under this isn't worth listing (/pf minah)
 }
 

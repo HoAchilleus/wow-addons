@@ -1,10 +1,10 @@
--- The glow around items to sell, while a vendor is open (UI/VendorGlow.lua).
+-- The icon on items to sell, while a vendor is open (UI/VendorMark.lua).
 local wow = require("wow")
 local loadAddon = require("addon")
 
 local EARTHROOT, VIAL = 2449, 3371   -- the AH pays more for Earthroot, a vendor for vials
 
-describe("Profiteer vendor glow", function()
+describe("Profiteer vendor icon", function()
 	local ns, bags, frames, listener, prices
 
 	-- A Baganator item button showing a bag slot.
@@ -26,9 +26,9 @@ describe("Profiteer vendor glow", function()
 
 	local function settle() while wow.runTimers() > 0 do end end
 
-	local function glows(button)
+	local function marked(button)
 		for _, region in ipairs({ button:GetRegions() }) do
-			if region:GetTexture() == "Interface\\Buttons\\UI-ActionButton-Border" then return region:IsShown() end
+			if region:GetTexture() == "Interface\\GossipFrame\\VendorGossipIcon" then return region:IsShown() end
 		end
 		return false
 	end
@@ -64,24 +64,24 @@ describe("Profiteer vendor glow", function()
 	local function ready()
 		local button = newButton(0, 1)
 		frames[1] = { regionType = "ItemButton", region = button }
-		assert.is_true(ns.VendorGlow.Hook())
+		assert.is_true(ns.VendorMark.Hook())
 		put(button, 0, 1, VIAL)
 		return button
 	end
 
-	it("glows on what to sell to a vendor, only while one is open", function()
+	it("marks what to sell to a vendor, only while one is open", function()
 		local vials = ready()
 		local herbs = newButton(1, 4)
 		listener({ regionType = "ItemButton", region = herbs })   -- made later
 		put(herbs, 1, 4, EARTHROOT)
 		settle()
-		assert.is_false(glows(vials))
+		assert.is_false(marked(vials))
 		wow.fire("MERCHANT_SHOW")
 		settle()
-		assert.is_true(glows(vials))
-		assert.is_false(glows(herbs))
+		assert.is_true(marked(vials))
+		assert.is_false(marked(herbs))
 		wow.fire("MERCHANT_CLOSED")
-		assert.is_false(glows(vials))
+		assert.is_false(marked(vials))
 	end)
 
 	it("keeps up as the button's item changes", function()
@@ -89,13 +89,13 @@ describe("Profiteer vendor glow", function()
 		wow.fire("MERCHANT_SHOW")
 		settle()
 		put(button, 0, 1, nil)
-		assert.is_false(glows(button))
+		assert.is_false(marked(button))
 		put(button, 0, 1, EARTHROOT)
 		settle()
-		assert.is_false(glows(button))
+		assert.is_false(marked(button))
 		put(button, 0, 1, VIAL)
 		settle()
-		assert.is_true(glows(button))
+		assert.is_true(marked(button))
 	end)
 
 	it("keeps up with prices", function()
@@ -105,20 +105,20 @@ describe("Profiteer vendor glow", function()
 		prices[VIAL] = 9000
 		ns.Events.Fire(ns.Events.PRICES_UPDATED)
 		settle()
-		assert.is_false(glows(button))
+		assert.is_false(marked(button))
 	end)
 
 	it("leaves the bank, other characters' bags and what vendors don't buy", function()
 		local bank, other, worthless = newButton(-1, 1), newButton(0, 0), newButton(0, 2)
 		for i, button in ipairs({ bank, other, worthless }) do frames[i] = { regionType = "ItemButton", region = button } end
 		frames[4] = { regionType = "Button", region = wow.newFrame() }
-		ns.VendorGlow.Hook()
+		ns.VendorMark.Hook()
 		put(bank, -1, 1, VIAL)
 		put(other, 0, 0, VIAL)
 		put(worthless, 0, 2, VIAL, true)
 		wow.fire("MERCHANT_SHOW")
 		settle()
-		for _, button in ipairs({ bank, other, worthless }) do assert.is_false(glows(button)) end
+		for _, button in ipairs({ bank, other, worthless }) do assert.is_false(marked(button)) end
 	end)
 
 	it("turns off and on with /pf vendor", function()
@@ -126,15 +126,15 @@ describe("Profiteer vendor glow", function()
 		wow.fire("MERCHANT_SHOW")
 		settle()
 		SlashCmdList.PROFITEER("vendor")
-		assert.is_false(glows(button))
+		assert.is_false(marked(button))
 		SlashCmdList.PROFITEER("vendor")
 		settle()
-		assert.is_true(glows(button))
+		assert.is_true(marked(button))
 	end)
 
 	it("does nothing without Baganator", function()
 		_G.Baganator = nil
-		assert.is_false(ns.VendorGlow.Hook())
+		assert.is_false(ns.VendorMark.Hook())
 		wow.fire("MERCHANT_SHOW")
 		settle()
 	end)

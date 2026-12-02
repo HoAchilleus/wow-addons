@@ -98,7 +98,6 @@ Texture.__index = Texture
 
 function Texture:SetTexture(file) self._texture = file; self._atlas = nil end
 function Texture:GetTexture() return self._texture end
-function Texture:SetBlendMode(mode) self._blend = mode end
 function Texture:SetAtlas(atlas) self._atlas = atlas end
 function Texture:GetAtlas() return self._atlas end
 -- Stored in the 4-number form; returned in the 8-number corner form, as the
