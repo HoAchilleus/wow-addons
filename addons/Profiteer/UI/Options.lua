@@ -4,6 +4,7 @@
 --   Advice on item tooltips             /pf tooltip
 --   Lowest AH price worth listing at    /pf minah
 --   Profit in the profession window     /pf tags
+--   Highlight what to vendor            /pf vendor
 --   Minimap button                      /pf minimap
 local _, ns = ...
 local Store, Format, Events = ns.Store, ns.Format, ns.Events
@@ -65,6 +66,9 @@ function Options.Init()
 	minAuctionSlider()
 	checkbox("professionTags", "Profit in the profession window",
 		"Each recipe's profit per craft, at the right of its row.", function() ns.ProfessionTags.Refresh() end)
+	checkbox("vendorGlow", "Highlight what to vendor",
+		"With a vendor open, a gold glow around the items in your bags best sold to one (in Baganator).",
+		function() ns.VendorGlow.Refresh() end)
 	checkbox("minimap", "Minimap button", "The £ button by the minimap, to open the profit browser.",
 		function() ns.MinimapButton.Update() end)
 	Settings.RegisterAddOnCategory(category)

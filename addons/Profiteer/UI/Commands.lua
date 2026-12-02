@@ -177,6 +177,15 @@ function Commands.tags()
 	end
 end
 
+-- /pf vendor
+function Commands.vendor()
+	if ns.VendorGlow.Toggle() then
+		say("Highlighting what to vendor: on.")
+	else
+		say("Highlighting what to vendor: off. /pf vendor turns it back on.")
+	end
+end
+
 -- /pf minah [amount]: the lowest AH price worth listing at, below which the
 -- tooltip advises a vendor (or a craft) instead.
 function Commands.minah(args)
@@ -217,6 +226,7 @@ function Commands.help()
 	say("/pf minimap - hide or show the minimap button")
 	say("/pf tooltip - turn advice on item tooltips off or on")
 	say("/pf tags - turn profit in the profession window off or on")
+	say("/pf vendor - turn the glow around what to sell, with a vendor open, off or on")
 	say("/pf minah [amount] - the lowest AH price worth listing at (e.g. 10s; 0 for off)")
 	say("/pf settings - Profiteer's settings (also in Options > AddOns)")
 end

@@ -5,7 +5,7 @@
 ## Version: 0.1.0
 ## X-License: MIT
 ## SavedVariables: ProfiteerDB
-## OptionalDeps: Auctionator
+## OptionalDeps: Auctionator, Baganator
 ## X-Category: Professions
 ## IconTexture: Interface\AddOns\Profiteer\media\pound
 ## AddonCompartmentFunc: Profiteer_OnAddonCompartmentClick
@@ -53,6 +53,7 @@ UI\Browser.lua
 UI\MinimapButton.lua
 UI\Tooltip.lua
 UI\ProfessionTags.lua
+UI\VendorGlow.lua
 UI\Options.lua
 UI\KeyBinding.lua
 UI\Commands.lua

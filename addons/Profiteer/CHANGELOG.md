@@ -8,6 +8,8 @@ All notable changes to Profiteer. The format follows
 
 ### Added
 
+- With a vendor open, the items in your bags (in Baganator) best sold to one
+  get a gold glow. `/pf vendor` turns it off.
 - Tooltips of items you crafted show the break-even price: what to list one at
   to get back what its mats cost, after the AH cut, and how the AH compares.
 

@@ -52,7 +52,7 @@ files["addons/Profiteer/**/*.lua"] = {
 		"C_TradeSkillUI",
 		"GetNumTrainerServices", "GetTrainerServiceInfo", "GetTrainerServiceItemLink",
 		"GetTrainerServiceSkillReq", "GetTrainerServiceCost",
-		"Auctionator",
+		"Auctionator", "Baganator",
 	},
 }
 files["addons/Profiteer/Data/*.lua"] = {

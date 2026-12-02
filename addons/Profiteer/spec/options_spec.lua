@@ -64,7 +64,8 @@ describe("Profiteer settings page", function()
 		assert.are.same({ fake.category }, fake.registered)
 		local order = {}
 		for i, control in ipairs(fake.controls) do order[i] = control.kind .. " " .. control.key end
-		assert.are.same({ "checkbox tooltip", "slider minAuction", "checkbox professionTags", "checkbox minimap" }, order)
+		assert.are.same({ "checkbox tooltip", "slider minAuction", "checkbox professionTags",
+			"checkbox vendorGlow", "checkbox minimap" }, order)
 	end)
 
 	it("keeps each setting in Profiteer's saved settings, with its default", function()

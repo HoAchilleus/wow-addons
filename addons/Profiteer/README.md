@@ -205,7 +205,8 @@ Set the amount in Options > AddOns > Profiteer (or `/pf minah 25s`; a plain
 number is silver, and `0` turns it off).
 
 That settings page (`/pf settings` opens it) also turns the tooltip advice,
-the profession window's profit tags and the minimap button on and off.
+the profession window's profit tags, the vendor highlight and the minimap
+button on and off.
 
 ### Sell timing
 
@@ -239,6 +240,12 @@ option is a vendor, which pays the same whenever.
 
 To learn all this, the price history now covers everything Auctionator scans,
 not only the recipe data's items, so the saved variables grow with it.
+
+### At a vendor
+
+With a vendor open, the items in your bags best sold to one get a gold glow:
+exactly those whose tooltip says **VENDOR**. It works on Baganator's bags, not
+the game's own. `/pf vendor` turns it off.
 
 ### Profession window
 
