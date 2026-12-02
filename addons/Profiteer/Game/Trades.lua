@@ -81,14 +81,27 @@ function Trades.Pattern(format)
 end
 local subjectPattern = Trades.Pattern
 
+local MAX_ATTACHMENTS = 16
+
+-- The item, count and name of a mail's attachments: the one at `slot`, or all.
+local function attached(index, slot)
+	local item, count, name = nil, 0, nil
+	for a = slot or 1, slot or ATTACHMENTS_MAX_RECEIVE or MAX_ATTACHMENTS do
+		local itemName, id, _, n = GetInboxItem(index, a)
+		if id then item, name, count = item or id, name or itemName, count + (n or 1) end
+	end
+	return item, count, name
+end
+
 -- What's in the mail at `index`, read before it's collected. `taking` is
--- "money", "item" or "all".
-function Trades.OnCollect(index, taking)
+-- "money", "item" (the attachment at `slot`) or "all".
+function Trades.OnCollect(index, taking, slot)
 	local _, _, _, subject, money, _, _, hasItem = GetInboxHeaderInfo(index)
 	local invoiceType, itemName, _, bid, _, _, consignment, _, _, _, count = GetInboxInvoiceInfo(index)
-	local attachmentName, attachment, attachmentCount
+	local attachment, taken, inMail, attachmentName
 	if hasItem then
-		attachmentName, attachment, _, attachmentCount = GetInboxItem(index, 1)
+		attachment, taken, attachmentName = attached(index, taking == "item" and (slot or 1) or nil)
+		inMail = select(2, attached(index))
 		Trades.LearnName(attachment, attachmentName)
 	end
 	local ctx = context()
@@ -99,15 +112,18 @@ function Trades.OnCollect(index, taking)
 			return recorded(Ledger.Sell(ctx, "sell_ah", item, count or 1, (bid or 0) - (consignment or 0)))
 		end
 	elseif invoiceType == "buyer" and taking ~= "money" and hasItem then
-		local item = attachment or Trades.ItemByName(itemName)
-		if item then
-			return recorded(Ledger.Buy(ctx, "buy_ah", item, attachmentCount or count or 1, bid or 0))
+		-- The invoice is for everything bought, which may come as several
+		-- stacks: pay for the ones taken now.
+		if attachment then
+			local bought = math.max(count or 0, inMail)
+			local paid = math.floor((bid or 0) * taken / bought + 0.5)
+			return recorded(Ledger.Buy(ctx, "buy_ah", attachment, taken, paid))
 		end
 	elseif not invoiceType and taking ~= "money" and hasItem and attachment and subject then
 		for kind, format in pairs({ expired = AUCTION_EXPIRED_MAIL_SUBJECT, cancelled = AUCTION_REMOVED_MAIL_SUBJECT }) do
 			local pattern = subjectPattern(format)
 			if pattern and subject:match(pattern) then
-				return recorded(Ledger.Returned(ctx, kind, attachment, attachmentCount or 1))
+				return recorded(Ledger.Returned(ctx, kind, attachment, taken))
 			end
 		end
 	end
@@ -119,7 +135,7 @@ end
 local function wrapMail()
 	local wraps = {
 		TakeInboxMoney = function(index) Trades.OnCollect(index, "money") end,
-		TakeInboxItem = function(index) Trades.OnCollect(index, "item") end,
+		TakeInboxItem = function(index, slot) Trades.OnCollect(index, "item", slot) end,
 		AutoLootMailItem = function(index) Trades.OnCollect(index, "all") end,
 	}
 	for name, before in pairs(wraps) do

@@ -31,6 +31,11 @@ All notable changes to Profiteer. The format follows
 - Losses on item tooltips are red: a craft worth less than nothing, a craft's
   edge below selling ("-5% vs AH"), and a recipe to learn whose craft loses money.
 
+### Fixed
+
+- A purchase that came as several stacks in one mail was charged in full for
+  each stack. Past ones are put right, with what was made from them.
+
 ## [0.1.0] - unreleased
 
 ### Added

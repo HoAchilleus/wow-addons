@@ -24,6 +24,7 @@ Model\Recipes.lua
 Model\Calculator.lua
 Model\History.lua
 Model\Ledger.lua
+Model\LedgerRepair.lua
 Model\Sheet.lua
 Model\Timing.lua
 Model\Flips.lua

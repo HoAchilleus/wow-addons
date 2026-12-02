@@ -31,7 +31,13 @@ describe("Profiteer trades", function()
 				if not inv then return nil end
 				return inv.type, inv.name, "Someone", inv.bid, inv.bid, inv.deposit or 0, inv.cut or 0, 0, 0, 0, inv.count
 			end,
-			GetInboxItem = function(i) return mail[i].name, mail[i].item, nil, mail[i].count end,
+			-- Several stacks: { stacks = { 20, 20, false (taken) } }.
+			GetInboxItem = function(i, slot)
+				local m = mail[i]
+				local count = slot == 1 and m.count
+				if m.stacks then count = m.stacks[slot] end
+				if count then return m.name, m.item, nil, count end
+			end,
 			TakeInboxMoney = function(i) collected[#collected + 1] = "money " .. i end,
 			TakeInboxItem = function(i) collected[#collected + 1] = "item " .. i end,
 			AutoLootMailItem = function(i) collected[#collected + 1] = "all " .. i end,
@@ -79,6 +85,28 @@ describe("Profiteer trades", function()
 			assert.are.same({ "item 1" }, collected)
 			assert.are.same({ "buy_ah", EARTHROOT, 5, -90 }, { last().kind, last().item, last().n, last().money })
 			assert.are.equal(5, ns.Ledger.Held(EARTHROOT))
+		end)
+
+		it("shares a purchase's price among the stacks it came in", function()
+			mail[1] = { item = EARTHROOT, name = "Earthroot", stacks = { 20, 20, 10 },
+				invoice = { type = "buyer", name = "Earthroot", bid = 500, count = 50 } }
+			for slot = 3, 1, -1 do
+				_G.TakeInboxItem(1, slot)
+				mail[1].stacks[slot] = false
+			end
+			local paid = {}
+			for i, e in ipairs(events()) do paid[i] = { e.n, e.money } end
+			assert.are.same({ { 10, -100 }, { 20, -200 }, { 20, -200 } }, paid)
+			mail[1].stacks = { 20, 20, 10 }
+			_G.AutoLootMailItem(1)
+			assert.are.same({ 50, -500 }, { last().n, last().money })
+		end)
+
+		it("pays by what's in the mail if the invoice has no count", function()
+			mail[1] = { item = EARTHROOT, name = "Earthroot", stacks = { 20, 20 },
+				invoice = { type = "buyer", name = "Earthroot", bid = 400 } }
+			_G.TakeInboxItem(1, 2)
+			assert.are.same({ 20, -200 }, { last().n, last().money })
 		end)
 
 		it("records an AH sale after the cut as its gold is collected", function()
