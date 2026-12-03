@@ -36,7 +36,7 @@ local BY_VIEW = {
 		["Return"] = "Profit as a share of the price.",
 		["Listed"] = "Days it was on the AH, of the last two weeks.",
 		["Sell"] = "Where to sell, and when it usually sells best.",
-		["Confidence"] = "How reliably it trades: listed every day with plenty up is high.",
+		["Confidence"] = "How reliably it's listed (not how often it sells): nearly every day with plenty up is high.",
 	},
 }
 

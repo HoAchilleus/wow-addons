@@ -151,7 +151,7 @@ listed today well under their normal price, to buy now and sell later.
 
 - **AH flips**: the cheapest listing is at least 20% under the item's normal
   price (its 7-day median), and selling at normal still profits after the
-  cut. Only items that trade reliably count: listed on at least 10 of the last
+  cut. Only items listed reliably count: on at least 10 of the last
   14 days, 3 or more up on average, with a normal price from 5+ days.
 - **Vendor flips**: listed for less than a vendor pays: a sure profit.
 - Each shows what to buy at, its normal price, the profit and return, how

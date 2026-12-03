@@ -33,7 +33,7 @@ describe("Flips model", function()
 		assert.is_nil(Flips.Judge(market({ price = 85 })))     -- only 15% under
 	end)
 
-	it("only trusts items that trade reliably", function()
+	it("only trusts items listed reliably", function()
 		assert.is_nil(Flips.Judge(market({ listedDays = 6 })))  -- rarely listed
 		assert.is_nil(Flips.Judge(market({ available = 1 })))   -- hardly any up
 		assert.is_nil(Flips.Judge(market({ normalDays = 2 })))  -- normal from too few days

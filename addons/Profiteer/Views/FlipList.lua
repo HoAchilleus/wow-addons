@@ -68,7 +68,7 @@ function FlipList.Details(deal)
 		sheet:Row("Listed", deal.days .. "/" .. Flips.SPAN .. " days", { note = deal.available
 			and string.format("~%d up", math.floor(deal.available + 0.5)) or nil })
 		sheet:Row("Confidence", deal.confidence, { tone = deal.confidence == "high" and "good" or "gold",
-			note = deal.confidence == "high" and "trades every day, plenty listed" or "trades most days" })
+			note = deal.confidence == "high" and "listed nearly every day, plenty up" or "listed most days" })
 		local latest = History.Get(Store.History(), deal.item)
 		local last = latest[#latest]
 		if last and last.day < Store.Today() then

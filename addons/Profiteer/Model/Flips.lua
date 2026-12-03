@@ -6,7 +6,7 @@
 --   vendor flip   the cheapest listing is under what a vendor pays: a sure
 --                 profit, no cut
 --
--- Only items that trade reliably count: listed most days, more than a couple
+-- Only items listed reliably count: most days, more than a couple
 -- up, and with a normal price from enough days. Otherwise "normal" can't be
 -- trusted, and buying is a gamble.
 local _, ns = ...
@@ -45,10 +45,10 @@ function Flips.Judge(m)
 	local sellFor = normal * (1 - Flips.AH_CUT)
 	local profit = sellFor - price
 	if profit <= 0 then return nil end
-	local trades = m.listedDays >= Flips.SPAN - 2 and m.available >= 10
+	local reliable = m.listedDays >= Flips.SPAN - 2 and m.available >= 10
 	return {
 		sellTo = "auction", price = price, sellFor = sellFor, profit = profit, roi = profit / price,
 		discount = discount, buyUpTo = math.floor(sellFor / (1 + Flips.MIN_RETURN)),
-		confidence = trades and "high" or "medium",
+		confidence = reliable and "high" or "medium",
 	}
 end
