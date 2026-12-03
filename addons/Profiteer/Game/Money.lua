@@ -129,6 +129,37 @@ function Money.Totals(sinceDay)
 	return out, gained, spent
 end
 
+-- What running costs are: gold spent on the way to a profit. Trades with
+-- players count net, the others what you spent.
+Money.COSTS = { "trade", "travel", "repair", "training", "quest", "ah_deposit" }
+
+-- Running costs: { [day] = { [source] = copper } }. Deposits count less those
+-- returned as auctions sold, from the day both started being recorded.
+function Money.CostsByDay()
+	local byDay = {}
+	local function add(day, source, copper)
+		if copper == 0 then return end
+		byDay[day] = byDay[day] or {}
+		byDay[day][source] = (byDay[day][source] or 0) + copper
+	end
+	local depositsFrom = ProfiteerDB.depositsFrom or math.huge
+	for day, sources in pairs(ProfiteerDB.money or {}) do
+		for _, source in ipairs(Money.COSTS) do
+			local totals = sources[source]
+			if totals and (source ~= "ah_deposit" or day >= depositsFrom) then
+				add(day, source, totals[2] - (source == "trade" and totals[1] or 0))
+			end
+		end
+	end
+	for _, e in ipairs(ns.Ledger.DB().events) do
+		if e.deposit then
+			local day = Store.DayOf(e.t)
+			if day >= depositsFrom then add(day, "ah_deposit", -e.deposit) end
+		end
+	end
+	return byDay
+end
+
 ---------------------------------------------------------------------------
 -- From the game
 ---------------------------------------------------------------------------
@@ -175,16 +206,19 @@ end
 -- Evidence: trades the ledger records as gold changes hands (not AH
 -- purchases, whose gold left when you bought, before the mail came).
 local LEDGER_SOURCES = { sell_ah = "ah_sale", sell_vendor = "vendor_sale", buy_vendor = "vendor_purchase",
-	learn = "training" }
+	learn = "training", trade = "trade" }
 Events.On(Events.LEDGER_UPDATED, function(event)
 	local source = LEDGER_SOURCES[event.kind]
-	if source and event.money ~= 0 then Money.Evidence(source, event.money) end
+	local amount = event.money + (event.deposit or 0)   -- an AH sale's mail returns its deposit too
+	if source and amount ~= 0 then Money.Evidence(source, amount) end
 end)
 Events.On("QUEST_TURNED_IN", function() Money.Evidence("quest") end)
 Events.On("CHAT_MSG_MONEY", function() Money.Evidence("loot") end)
 
 -- Posting an auction takes a deposit.
 function Money.Init()
+	-- From tomorrow: some of today's deposits may already have been returned.
+	ProfiteerDB.depositsFrom = ProfiteerDB.depositsFrom or Store.Today() + 1
 	if C_AuctionHouse then
 		for _, name in ipairs({ "PostItem", "PostCommodity" }) do
 			if type(C_AuctionHouse[name]) == "function" then

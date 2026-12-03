@@ -24,6 +24,7 @@ describe("Profiteer money", function()
 		gold, clock, posted = 10000, 100, false
 		wow.reset({
 			time = function(t) return t and os.time(t) or NOW end,
+			date = os.date,
 			GetTime = function() return clock end,
 			GetMoney = function() return gold end,
 			GetRealmName = function() return "" end,
@@ -120,6 +121,75 @@ describe("Profiteer money", function()
 		settle()
 		assert.are.same({ 0, 50 }, totals().travel)
 		assert.are.same({ 10000, 0 }, totals().trade)
+	end)
+
+	it("counts an AH sale's returned deposit as part of the sale", function()
+		wow.fire("MAIL_SHOW")
+		ns.Events.Fire(ns.Events.LEDGER_UPDATED, { kind = "sell_ah", money = 950, deposit = 200 })
+		goldBecomes(11150)
+		settle()
+		assert.are.same({ 1150, 0 }, totals().ah_sale)
+	end)
+
+	describe("trades with players", function()
+		local given, received
+
+		before_each(function()
+			given, received = 0, 0
+			_G.GetPlayerTradeMoney = function() return given end
+			_G.GetTargetTradeMoney = function() return received end
+			wow.track("GetPlayerTradeMoney", "GetTargetTradeMoney")
+			_G.UnitName = function(unit) return unit == "NPC" and "Portalmage" or "Crafter" end
+		end)
+
+		local function events() return ns.Ledger.DB().events end
+		local function offer(give, get)
+			given, received = give, get
+			wow.fire("TRADE_MONEY_CHANGED")
+		end
+
+		it("are recorded once they go through, with who and how much", function()
+			wow.fire("TRADE_SHOW")
+			offer(5000, 0)
+			wow.fire("TRADE_ACCEPT_UPDATE", 1, 1)
+			offer(0, 0)                                   -- the window empties
+			wow.fire("TRADE_CLOSED")
+			wow.fire("UI_INFO_MESSAGE", 251)
+			goldBecomes(5000)
+			settle()
+			wow.fire("UI_INFO_MESSAGE", 251)              -- counts once
+			assert.are.equal(1, #events())
+			local e = events()[1]
+			assert.are.same({ "trade", "Portalmage", -5000 }, { e.kind, e.partner, e.money })
+			assert.is_nil((ns.Ledger.Profit(e)))
+			assert.are.same({ 0, 5000 }, totals().trade)
+
+			local rows = ns.LedgerView.Events({ period = "7" })
+			assert.are.same({ "Player trade", "Portalmage", -5000 }, { rows[1].what, rows[1].name, rows[1].money })
+			assert.matches("%-|r$", ns.Columns.Cell(rows[1], "n"))
+			local text = table.concat(ns.LedgerView.Details(rows[1], {}):Text(), "\n")
+			assert.matches("\nPaid: 50s", text)
+			assert.is_nil(text:find("Quantity"))
+			assert.are.equal(0, #ns.LedgerView.Items({ period = "7" }))
+			for _, filter in ipairs({ "trade", "loot", "flips" }) do
+				assert.are.equal(0, #ns.LedgerView.Events({ period = "7", items = filter }))
+			end
+		end)
+
+		it("count gold you get, and not trades called off or without gold", function()
+			wow.fire("TRADE_SHOW")
+			offer(0, 300)
+			wow.fire("TRADE_CLOSED")
+			wow.fire("UI_INFO_MESSAGE", 250)
+			wow.fire("TRADE_SHOW")
+			offer(0, 0)
+			wow.fire("UI_INFO_MESSAGE", 251)
+			assert.are.equal(0, #events())
+			wow.fire("TRADE_SHOW")
+			offer(0, 300)
+			wow.fire("UI_INFO_MESSAGE", 251)
+			assert.are.equal(300, events()[1].money)
+		end)
 	end)
 
 	it("keeps a window open a moment after it closes, for gold that arrives late", function()

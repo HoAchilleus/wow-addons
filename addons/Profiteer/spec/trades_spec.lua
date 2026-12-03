@@ -109,6 +109,13 @@ describe("Profiteer trades", function()
 			assert.are.same({ 20, -200 }, { last().n, last().money })
 		end)
 
+		it("notes the deposit a sale's mail returns", function()
+			mail[1] = { money = 430, invoice = { type = "seller", name = "Minor Troll's Blood Elixir", bid = 400, cut = 20,
+				deposit = 50, count = 2 } }
+			_G.TakeInboxMoney(1)
+			assert.are.same({ 380, 50 }, { last().money, last().deposit })
+		end)
+
 		it("records an AH sale after the cut as its gold is collected", function()
 			ns.Ledger.Buy({ t = 1 }, "buy_ah", OUTPUT, 2, 300)
 			mail[1] = { money = 380, invoice = { type = "seller", name = "Minor Troll's Blood Elixir", bid = 400, cut = 20,

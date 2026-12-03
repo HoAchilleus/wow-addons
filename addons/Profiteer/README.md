@@ -86,6 +86,8 @@ It records:
   pays, so vendor trash shows up as profit too.
 - **Learning recipes**: the fee at a trainer, or the recipe item it used up
   (when the ledger knows what that cost: bought or looted while recording).
+- **Trades with players** that move gold: who with, and how much you gave or
+  got. They don't count as sales, so they have no profit.
 - **Gold** on each character, and the total across them each day.
 
 Every sale has two profits:
@@ -132,8 +134,11 @@ recording are costed at the AH price when used, and marked as estimated.
 
 The **Graph** tab plots a value per day: **Profit per day** (cash profit from
 sales), **Profit, running total** (everything you've made so far), **Gold in
-and out per day** (every source: trades, quests, loot, repairs...) or **Gold on
-characters**. Pick 7, 30 or 90 days or all time. Bars are green for gains, red
+and out per day** (every source: trades, quests, loot, repairs...), **Gold on
+characters** or **Profit after costs**: the profit from sales less player
+trades (net), flights, repairs, training, what quests took and AH deposits that
+weren't returned. Purchases aren't taken off: a sale's profit already allows for
+what its item cost. Deposits count from the day after this was added. Pick 7, 30 or 90 days or all time. Bars are green for gains, red
 for losses, gold for amounts held; hover one for its day. The details panel
 gives the total, the average a day, and the best and worst days (or for a
 running total or gold, where it stands and how it's changed).

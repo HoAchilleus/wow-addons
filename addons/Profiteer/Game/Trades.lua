@@ -124,14 +124,19 @@ function Trades.OnCollect(index, taking, slot)
 
 	if invoiceType == "seller" and taking ~= "item" and (money or 0) > 0 then
 		local n, proceeds = count or 1, (bid or 0) - (consignment or 0)
+		-- The mail's gold is the proceeds and the deposit back.
+		local function sold(event)
+			if event and money > proceeds then event.deposit = money - proceeds end
+			return recorded(event)
+		end
 		local item
 		if itemName and itemName ~= "" then
 			item = Trades.ItemByName(itemName)
 		else
 			item = soldItem(subject, n, bid)
-			if not item then return recorded(Ledger.SellUnknown(ctx, "sell_ah", n, proceeds)) end
+			if not item then return sold(Ledger.SellUnknown(ctx, "sell_ah", n, proceeds)) end
 		end
-		if item then return recorded(Ledger.Sell(ctx, "sell_ah", item, n, proceeds)) end
+		if item then return sold(Ledger.Sell(ctx, "sell_ah", item, n, proceeds)) end
 	elseif invoiceType == "buyer" and taking ~= "money" and hasItem then
 		-- The invoice is for everything bought, which may come as several
 		-- stacks: pay for the ones taken now.

@@ -62,6 +62,32 @@ describe("Profiteer graph", function()
 			assert.are.same({ 5000, 5000, 5000, 7000, 7000, 7000, 7000 }, ns.Graph.Series("balance", "7").values)
 		end)
 
+		it("takes running costs off profit, but not purchases", function()
+			saleDaysAgo(0, 5000)
+			for source, delta in pairs({ trade = -900, travel = -100, repair = -200, training = -300, quest = -400,
+				ah_purchase = -7000, vendor_purchase = -8000, loot = 50 }) do
+				ns.Money.Add(today, source, delta)
+			end
+			ns.Money.Add(today, "trade", 100)              -- trades count net
+			ns.Money.Add(today, "quest", 1000)             -- rewards don't make up for costs
+			local series = ns.Graph.Series("net", "7")
+			assert.are.equal(5000 - 800 - 100 - 200 - 300 - 400, series.values[7])
+			local text = table.concat(ns.Graph.Summary(series, "7"):Text(), "\n")
+			assert.matches("\nSales profit: 50s\n", text)
+			assert.matches("\nPlayer trades: %-8s\n", text)
+			assert.are.equal(5000, ns.Graph.Series("profit", "7").values[7])
+		end)
+
+		it("counts AH deposits less those returned, once both are recorded", function()
+			assert.are.equal(today + 1, ProfiteerDB.depositsFrom)
+			ns.Money.Add(today, "ah_deposit", -500)
+			assert.are.equal(0, ns.Graph.Series("net", "7").values[7])
+			ProfiteerDB.depositsFrom = today
+			saleDaysAgo(0, 1000)
+			ns.Ledger.DB().events[1].deposit = 200
+			assert.are.equal(1000 - 300, ns.Graph.Series("net", "7").values[7])
+		end)
+
 		it("starts all time at the first day with anything", function()
 			saleDaysAgo(3, 100)
 			local series = ns.Graph.Series("profit", "all")

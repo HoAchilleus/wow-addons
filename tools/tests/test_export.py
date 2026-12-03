@@ -194,3 +194,11 @@ def test_says_how_to_get_saved_variables_when_there_are_none(tmp_path, capsys):
     (tmp_path / "Account").mkdir()
     assert export.main(["--wtf", str(tmp_path), "--out", str(tmp_path / "p.sqlite")]) == 1
     assert "log out or /reload" in capsys.readouterr().err
+
+
+def test_adds_new_columns_to_an_older_database():
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE events (id INTEGER PRIMARY KEY, kind TEXT)")
+    export.add_columns(db)
+    export.add_columns(db)
+    assert {"partner", "deposit"} <= {row[1] for row in db.execute("PRAGMA table_info(events)")}

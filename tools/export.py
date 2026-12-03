@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS reagents (spell INTEGER, item INTEGER, count INTEGER,
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY, key TEXT UNIQUE, account TEXT, ts INTEGER, time TEXT, day INTEGER, date TEXT,
     who TEXT, kind TEXT, item INTEGER, n INTEGER, money INTEGER, cash REAL, value REAL, estimated INTEGER,
-    spell INTEGER, src TEXT, recipe_item INTEGER, cash_profit REAL, craft_profit REAL);
+    spell INTEGER, src TEXT, recipe_item INTEGER, cash_profit REAL, craft_profit REAL,
+    partner TEXT, deposit INTEGER);
 CREATE INDEX IF NOT EXISTS events_by_day ON events (day);
 CREATE INDEX IF NOT EXISTS events_by_item ON events (item);
 CREATE TABLE IF NOT EXISTS event_sources (event_id INTEGER, src TEXT, n INTEGER);
@@ -198,7 +199,8 @@ def export_events(db: sqlite3.Connection, account: str, ledger: dict) -> int:
         day = (datetime.fromtimestamp(ts).date() - DAY_ZERO).days
         row = (account, ts, time_text(ts), day, day_date(day), e.get("who"), e.get("kind"), e.get("item"),
                e.get("n"), e.get("money"), e.get("cash"), e.get("value"), 1 if e.get("est") else 0, e.get("spell"),
-               e.get("src"), e.get("recipeItem"), cash_profit, craft_profit)
+               e.get("src"), e.get("recipeItem"), cash_profit, craft_profit,
+               e.get("partner"), e.get("deposit"))
         existing = db.execute("SELECT id FROM events WHERE key = ?", (key,)).fetchone()
         if existing:
             # Already exported: refresh it, in case it was changed since (corrected by hand, say).
@@ -206,14 +208,14 @@ def export_events(db: sqlite3.Connection, account: str, ledger: dict) -> int:
             db.execute(
                 "UPDATE events SET account = ?, ts = ?, time = ?, day = ?, date = ?, who = ?, kind = ?, item = ?,"
                 " n = ?, money = ?, cash = ?, value = ?, estimated = ?, spell = ?, src = ?, recipe_item = ?,"
-                " cash_profit = ?, craft_profit = ? WHERE id = ?", (*row, event_id))
+                " cash_profit = ?, craft_profit = ?, partner = ?, deposit = ? WHERE id = ?", (*row, event_id))
             db.execute("DELETE FROM event_sources WHERE event_id = ?", (event_id,))
             db.execute("DELETE FROM event_recipes WHERE event_id = ?", (event_id,))
         else:
             event_id = db.execute(
                 "INSERT INTO events (key, account, ts, time, day, date, who, kind, item, n, money, cash, value,"
-                " estimated, spell, src, recipe_item, cash_profit, craft_profit)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (key, *row)).lastrowid
+                " estimated, spell, src, recipe_item, cash_profit, craft_profit, partner, deposit)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (key, *row)).lastrowid
             new += 1
         for src, n in (e.get("from") or {}).items():
             db.execute("INSERT INTO event_sources VALUES (?, ?, ?)", (event_id, src, n))
@@ -272,12 +274,21 @@ def export_current(db: sqlite3.Connection, account: str, saved: dict) -> None:
             info.get("learn"), info.get("cost"), yields[0], yields[1]))
 
 
+def add_columns(db: sqlite3.Connection) -> None:
+    """Adds the columns a database from an earlier version doesn't have."""
+    existing = {row[1] for row in db.execute("PRAGMA table_info(events)")}
+    for name, kind in (("partner", "TEXT"), ("deposit", "INTEGER")):
+        if name not in existing:
+            db.execute(f"ALTER TABLE events ADD COLUMN {name} {kind}")
+
+
 def export(out: Path, saved_files: list[tuple[str, Path]], addon: Path = ADDON) -> dict:
     """Writes everything into the database at `out`. Returns counts for a report."""
     out.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(out)
     try:
         db.executescript(SCHEMA)
+        add_columns(db)
         data = load_game_data(addon)
         export_game_data(db, data)
         report = {"accounts": [], "new_events": 0}

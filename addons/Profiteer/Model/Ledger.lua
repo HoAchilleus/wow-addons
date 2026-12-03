@@ -13,7 +13,8 @@
 --
 -- ProfiteerDB.ledger = {
 --   lots = { [item] = { { n, cash, value, src, spell, t, est }, ... } },   oldest first
---   events = { { t, who, kind, item, n, money, cash, value, est, from, spells, spell }, ... },
+--   events = { { t, who, kind, item, n, money, cash, value, est, from, spells, spell,
+--              partner (who a trade was with), deposit (returned with an AH sale) }, ... },
 --   names = { [name] = item },   for invoices that only name the item
 -- }
 local _, ns = ...
@@ -25,6 +26,7 @@ ns.Ledger = Ledger
 Ledger.KINDS = {
 	buy_ah = -1, buy_vendor = -1, farm = 0, craft = 0, sell_ah = 1, sell_vendor = 1,
 	expired = 0, cancelled = 0, learn = -1,
+	trade = 0,   -- gold to or from another player: not a sale, so no profit
 }
 
 local function db()
@@ -213,6 +215,13 @@ end
 -- hands, but it shows how well something sells.
 function Ledger.Returned(ctx, kind, item, n)
 	return record({ t = ctx.t, who = ctx.who, kind = kind, item = item, n = n, money = 0 })
+end
+
+-- Gold changed hands with another player: `money` is what you got, less what
+-- you gave.
+function Ledger.Trade(ctx, partner, money)
+	return record({ t = ctx.t, who = ctx.who, kind = "trade", item = Ledger.UNKNOWN, n = 0, money = money,
+		partner = partner })
 end
 
 -- Cash and craft profit of a sale event.

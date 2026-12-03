@@ -12,6 +12,7 @@
 --   ledger = { lots = ..., events = ..., names = ... },   see Model/Ledger.lua
 --   gold = { [day] = copper on all your characters },
 --   money = { [day] = { [source] = { gained, spent } } },   see Game/Money.lua
+--   depositsFrom = day,   the first that AH deposits count as a cost
 -- }
 local _, ns = ...
 

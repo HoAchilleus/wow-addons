@@ -33,7 +33,7 @@ LedgerView.ITEMS = {
 LedgerView.KIND_TEXT = {
 	buy_ah = "Bought on AH", buy_vendor = "Bought at vendor", farm = "Farmed", craft = "Crafted",
 	sell_ah = "Sold on AH", sell_vendor = "Sold to vendor", expired = "Expired", cancelled = "Cancelled",
-	learn = "Learned recipe",
+	learn = "Learned recipe", trade = "Player trade",
 }
 
 local function isSale(e) return e.kind == "sell_ah" or e.kind == "sell_vendor" end
@@ -41,6 +41,7 @@ local function isSale(e) return e.kind == "sell_ah" or e.kind == "sell_vendor" e
 -- Whether a transaction passes the Items filter. "flips" is buying on the
 -- AH, and selling what was bought there.
 local function shown(e, filter)
+	if e.kind == "trade" then return filter == nil or filter == "all" end
 	if filter == "trade" then return ns.Data.Items[e.item] ~= nil end
 	if filter == "loot" then return ns.Data.Items[e.item] == nil end
 	if filter == "flips" then
@@ -82,6 +83,12 @@ function LedgerView.ItemName(item)
 	return "item " .. item, 1
 end
 
+-- What a transaction is listed as: its item, or who a trade was with.
+local function eventName(e)
+	if e.kind == "trade" then return e.partner or "Unknown player", 1 end
+	return LedgerView.ItemName(e.item)
+end
+
 local function shortName(characterKey)
 	return characterKey and (characterKey:gsub("%-[^%-]*$", "")) or "?"
 end
@@ -96,7 +103,7 @@ function LedgerView.Events(opts)
 	local rows = {}
 	for _, e in ipairs(Ledger.DB().events) do
 		if e.t >= since and shown(e, opts.items) and (not opts.soldOnly or isSale(e)) then
-			local name, quality = LedgerView.ItemName(e.item)
+			local name, quality = eventName(e)
 			if matches(name, opts.search) then
 				local cashProfit, craftProfit = Ledger.Profit(e)
 				rows[#rows + 1] = {
@@ -115,7 +122,7 @@ function LedgerView.Items(opts)
 	local since = LedgerView.Since(opts.period or "7")
 	local byItem, rows = {}, {}
 	for _, e in ipairs(Ledger.DB().events) do
-		if e.t >= since and e.kind ~= "learn" and shown(e, opts.items) then
+		if e.t >= since and e.kind ~= "learn" and e.kind ~= "trade" and shown(e, opts.items) then
 			local row = byItem[e.item]
 			if not row then
 				local name, quality = LedgerView.ItemName(e.item)
@@ -340,12 +347,13 @@ local function eventDetails(row)
 	local sheet = Sheet.New(row.name, row.quality)
 	sheet:Subtitle(string.format("%s · %s · %s", row.what, date("%d %b %Y %H:%M", e.t), row.who))
 	sheet:Header(row.what)
-	sheet:Row("Quantity", tostring(e.n))
+	if e.n > 0 then sheet:Row("Quantity", tostring(e.n)) end
 	if e.money < 0 then
-		sheet:Row("Paid", money(-e.money), { tone = "bad", note = money(-e.money / e.n) .. " each" })
+		sheet:Row("Paid", money(-e.money), { tone = "bad", note = e.n > 0 and money(-e.money / e.n) .. " each" or nil })
 	elseif e.money > 0 then
 		sheet:Row("Received", money(e.money), { tone = "good", note = e.kind == "sell_ah" and "after cut" or nil })
 	end
+	if e.deposit then sheet:Row("Deposit returned", money(e.deposit)) end
 	if e.kind == "learn" then
 		sheet:Row("Cost", money(e.cash), { note = e.src == "trainer" and "trainer" or "recipe item" })
 		if e.value and e.value ~= e.cash then

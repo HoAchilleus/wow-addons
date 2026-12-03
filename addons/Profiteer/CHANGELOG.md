@@ -8,6 +8,10 @@ All notable changes to Profiteer. The format follows
 
 ### Added
 
+- Trades with other players that move gold are listed in the Ledger's
+  Transactions, with the player's name.
+- A "Profit after costs" graph: sales profit less player trades, flights,
+  repairs, training, quest costs and AH deposits.
 - At the AH, the items in your bags (in Baganator) best sold there get a light
   blue badge. `/pf ahmark` turns it off.
 - Shift-click a row in the profit browser to search for its item at the AH, or
