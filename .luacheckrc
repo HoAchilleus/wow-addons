@@ -52,7 +52,8 @@ files["addons/Profiteer/**/*.lua"] = {
 		"C_TradeSkillUI",
 		"GetNumTrainerServices", "GetTrainerServiceInfo", "GetTrainerServiceItemLink",
 		"GetTrainerServiceSkillReq", "GetTrainerServiceCost",
-		"Auctionator", "Baganator",
+		"Auctionator", "Baganator", "AuctionatorShoppingFrame", "AuctionatorTabs_Shopping",
+		"AuctionHouseFrame", "ChatFrameUtil", "ChatEdit_InsertLink", "ChatEdit_GetActiveWindow", "IsModifiedClick",
 	},
 }
 files["addons/Profiteer/Data/*.lua"] = {

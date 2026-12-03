@@ -263,6 +263,13 @@ local function same(a, b)
 	return a.item == b.item
 end
 
+-- The item a row is about, or nil.
+local function itemOf(row)
+	local item = row.recipe and row.recipe.item or row.event and row.event.item or row.item
+	if item == ns.Ledger.UNKNOWN then return nil end
+	return item
+end
+
 local VIEWS = { events = LedgerView.Events, items = LedgerView.Items, recipes = LedgerView.Recipes,
 	gold = LedgerView.GoldSources }
 
@@ -510,6 +517,11 @@ local function buildTable()
 		button.cells = {}
 		for c = 1, Columns.MAX do button.cells[c] = Widgets.Text(button) end
 		button:SetScript("OnClick", function(self)
+			if ns.ItemLink.Wanted() then
+				local item = itemOf(self.row)
+				if item then ns.ItemLink.Insert(item, self.row.name) end
+				return
+			end
 			state.selected = self.row
 			drawRows()
 			drawDetails()
@@ -517,8 +529,8 @@ local function buildTable()
 		button:SetScript("OnEnter", function(self)
 			local row = self.row
 			if not (row and GameTooltip and GameTooltip.SetItemByID) then return end
-			local item = row.recipe and row.recipe.item or row.event and row.event.item or row.item
-			if not item or item == ns.Ledger.UNKNOWN then return end
+			local item = itemOf(row)
+			if not item then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetItemByID(item)
 			GameTooltip:Show()

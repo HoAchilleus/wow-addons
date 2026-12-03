@@ -1,10 +1,10 @@
--- The icon on items to sell, while a vendor is open (UI/VendorMark.lua).
+-- The badges on items to sell here: at a vendor or the AH (UI/BagMarks.lua).
 local wow = require("wow")
 local loadAddon = require("addon")
 
 local EARTHROOT, VIAL = 2449, 3371   -- the AH pays more for Earthroot, a vendor for vials
 
-describe("Profiteer vendor icon", function()
+describe("Profiteer bag marks", function()
 	local ns, bags, frames, listener, prices
 
 	-- A Baganator item button showing a bag slot.
@@ -19,8 +19,8 @@ describe("Profiteer vendor icon", function()
 		return button
 	end
 
-	local function put(button, bag, slot, item, noValue)
-		bags[bag .. ":" .. slot] = item and { itemID = item, hasNoValue = noValue } or nil
+	local function put(button, bag, slot, item, noValue, bound)
+		bags[bag .. ":" .. slot] = item and { itemID = item, hasNoValue = noValue, isBound = bound } or nil
 		button:SetItemDetails({ itemID = item })
 	end
 
@@ -29,10 +29,8 @@ describe("Profiteer vendor icon", function()
 	local function marked(button)
 		local badge = button:GetChildren()
 		if not badge then return false end
-		local edge, fill, bag = badge:GetRegions()
+		local edge = badge:GetRegions()
 		assert.are.same({ 0, 0, 0, 1 }, edge._color)
-		assert.are.same({ 1, 0, 0.8, 1 }, fill._color)
-		assert.are.equal("Interface\\GossipFrame\\VendorGossipIcon", bag:GetTexture())
 		return badge:IsShown()
 	end
 
@@ -67,7 +65,7 @@ describe("Profiteer vendor icon", function()
 	local function ready()
 		local button = newButton(0, 1)
 		frames[1] = { regionType = "ItemButton", region = button }
-		assert.is_true(ns.VendorMark.Hook())
+		assert.is_true(ns.BagMarks.Hook())
 		put(button, 0, 1, VIAL)
 		return button
 	end
@@ -85,6 +83,31 @@ describe("Profiteer vendor icon", function()
 		assert.is_false(marked(herbs))
 		wow.fire("MERCHANT_CLOSED")
 		assert.is_false(marked(vials))
+	end)
+
+	it("marks what to sell on the AH, while you're there", function()
+		local vials = ready()
+		local herbs, bound = newButton(1, 4), newButton(1, 5)
+		for _, button in ipairs({ herbs, bound }) do listener({ regionType = "ItemButton", region = button }) end
+		put(herbs, 1, 4, EARTHROOT)
+		put(bound, 1, 5, EARTHROOT, nil, true)            -- soulbound: can't be listed
+		wow.fire("AUCTION_HOUSE_SHOW")
+		settle()
+		assert.is_false(marked(vials))
+		assert.is_true(marked(herbs))
+		assert.is_false(marked(bound))
+		local badge = herbs:GetChildren()
+		assert.are.equal("Interface\\Icons\\INV_Misc_Coin_02", badge.icon:GetTexture())
+		assert.are.same({ 0, 0.9, 1, 1 }, badge.fill._color)
+		wow.fire("MERCHANT_CLOSED")                       -- not the place that's open
+		assert.is_true(marked(herbs))
+		SlashCmdList.PROFITEER("ahmark")
+		assert.is_false(marked(herbs))
+		wow.fire("AUCTION_HOUSE_CLOSED")
+		wow.fire("MERCHANT_SHOW")
+		settle()
+		assert.is_true(marked(vials))                     -- each has its own setting
+		assert.are.same({ 1, 0, 0.8, 1 }, (vials:GetChildren()).fill._color)
 	end)
 
 	it("keeps up as the button's item changes", function()
@@ -115,7 +138,7 @@ describe("Profiteer vendor icon", function()
 		local bank, other, worthless = newButton(-1, 1), newButton(0, 0), newButton(0, 2)
 		for i, button in ipairs({ bank, other, worthless }) do frames[i] = { regionType = "ItemButton", region = button } end
 		frames[4] = { regionType = "Button", region = wow.newFrame() }
-		ns.VendorMark.Hook()
+		ns.BagMarks.Hook()
 		put(bank, -1, 1, VIAL)
 		put(other, 0, 0, VIAL)
 		put(worthless, 0, 2, VIAL, true)
@@ -137,7 +160,7 @@ describe("Profiteer vendor icon", function()
 
 	it("does nothing without Baganator", function()
 		_G.Baganator = nil
-		assert.is_false(ns.VendorMark.Hook())
+		assert.is_false(ns.BagMarks.Hook())
 		wow.fire("MERCHANT_SHOW")
 		settle()
 	end)

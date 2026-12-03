@@ -26,6 +26,7 @@ Store.DEFAULTS = {
 	tooltip = true,         -- advice on item tooltips
 	professionTags = true,  -- profit against each recipe in the profession window
 	vendorMark = true,      -- an icon on what to sell, while a vendor is open
+	auctionMark = true,     -- the same for the AH
 	minAuction = 1000,      -- copper: an AH price under this isn't worth listing (/pf minah)
 }
 

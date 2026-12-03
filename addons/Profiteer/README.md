@@ -138,6 +138,12 @@ for losses, gold for amounts held; hover one for its day. The details panel
 gives the total, the average a day, and the best and worst days (or for a
 running total or gold, where it stands and how it's changed).
 
+### Shift-click
+
+Shift-click a row on any tab to search for its item at the AH (in Auctionator's
+Shopping tab, or the AH's own search box if that's showing). While you're typing
+in chat it links the item there instead.
+
 ### Flips
 
 The **Flips** tab lists deals on the auction house: items Auctionator saw
@@ -150,7 +156,9 @@ listed today well under their normal price, to buy now and sell later.
 - **Vendor flips**: listed for less than a vendor pays: a sure profit.
 - Each shows what to buy at, its normal price, the profit and return, how
   often it's listed, when it usually sells best (from the sell-timing
-  patterns) and a confidence. The details add a **buy up to** price (the most
+  patterns) and a confidence: **high** when it was listed on 12 or more of the last 14
+  days with 10 or more up on average (and for vendor flips), otherwise
+  **medium**. The details add a **buy up to** price (the most
   to pay and still make 15%) and how your past flips of the item went.
 - Filter by **minimum profit** and **budget**, and search.
 - **Send to Auctionator** makes (or replaces) the shopping list "Profiteer
@@ -241,11 +249,14 @@ option is a vendor, which pays the same whenever.
 To learn all this, the price history now covers everything Auctionator scans,
 not only the recipe data's items, so the saved variables grow with it.
 
-### At a vendor
+### At a vendor or the AH
 
 With a vendor open, the items in your bags best sold to one get a pink badge at
 their top right: exactly those whose tooltip says **VENDOR**. It works on Baganator's bags, not
 the game's own. `/pf vendor` turns it off.
+
+At the AH, those whose tooltip says **SELL ON AH** get a light blue badge the
+same way (not soulbound ones). `/pf ahmark` turns it off.
 
 ### Profession window
 

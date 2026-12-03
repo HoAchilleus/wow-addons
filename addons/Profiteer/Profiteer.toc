@@ -49,11 +49,12 @@ UI\Widgets.lua
 UI\Columns.lua
 UI\DetailsPanel.lua
 UI\Chart.lua
+UI\ItemLink.lua
 UI\Browser.lua
 UI\MinimapButton.lua
 UI\Tooltip.lua
 UI\ProfessionTags.lua
-UI\VendorMark.lua
+UI\BagMarks.lua
 UI\Options.lua
 UI\KeyBinding.lua
 UI\Commands.lua

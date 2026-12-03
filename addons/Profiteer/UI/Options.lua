@@ -5,6 +5,7 @@
 --   Lowest AH price worth listing at    /pf minah
 --   Profit in the profession window     /pf tags
 --   Mark what to vendor            /pf vendor
+--   Mark what to sell on the AH         /pf ahmark
 --   Minimap button                      /pf minimap
 local _, ns = ...
 local Store, Format, Events = ns.Store, ns.Format, ns.Events
@@ -68,7 +69,10 @@ function Options.Init()
 		"Each recipe's profit per craft, at the right of its row.", function() ns.ProfessionTags.Refresh() end)
 	checkbox("vendorMark", "Mark what to vendor",
 		"With a vendor open, an icon on the items in your bags best sold to one (in Baganator).",
-		function() ns.VendorMark.Refresh() end)
+		function() ns.BagMarks.Refresh() end)
+	checkbox("auctionMark", "Mark what to sell on the AH",
+		"At the auction house, an icon on the items in your bags best sold there (in Baganator).",
+		function() ns.BagMarks.Refresh() end)
 	checkbox("minimap", "Minimap button", "The £ button by the minimap, to open the profit browser.",
 		function() ns.MinimapButton.Update() end)
 	Settings.RegisterAddOnCategory(category)
