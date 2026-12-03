@@ -47,6 +47,16 @@ describe("Profiteer money", function()
 		assert.are.same({ 2500, 0 }, totals().quest)
 	end)
 
+	it("puts gold a quest takes down to the quest, and says so", function()
+		local told = 0
+		ns.Events.On(ns.Events.MONEY_UPDATED, function() told = told + 1 end)
+		goldBecomes(4000)
+		wow.fire("QUEST_TURNED_IN", 123, 500, 0)
+		settle()
+		assert.are.same({ 0, 6000 }, totals().quest)
+		assert.are.equal(1, told)
+	end)
+
 	it("puts gold taken from a loot window down to looting", function()
 		wow.fire("LOOT_OPENED")
 		goldBecomes(10045)

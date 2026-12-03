@@ -146,6 +146,7 @@ function Graph.Summary(series, period)
 	end
 	if series.key == "profit" or series.key == "running" then
 		sheet:Note("Cash profit from sales (farmed mats free).", "muted")
+		sheet:Note("For all your gold (quests, repairs...), pick Gold in and out.", "muted")
 	elseif series.key == "gold" then
 		sheet:Note("Every gold change: trades, quests, loot, repairs...", "muted")
 	end

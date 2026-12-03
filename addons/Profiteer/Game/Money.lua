@@ -24,7 +24,7 @@ Money.WINDOW = 3      -- seconds evidence counts for, either side of a change
 Money.SOURCES = {
 	{ key = "ah_sale", text = "AH sales" },
 	{ key = "vendor_sale", text = "Vendor sales" },
-	{ key = "quest", text = "Quest rewards" },
+	{ key = "quest", text = "Quests" },
 	{ key = "loot", text = "Looted gold" },
 	{ key = "mail", text = "Mail" },
 	{ key = "trade", text = "Player trades" },
@@ -94,7 +94,11 @@ function Money.Classify(delta, t, windows)
 	if windows.taxi and not gained then return "travel" end
 	if windows.trainer and not gained then return "training" end
 	if windows.loot and gained then return "loot" end
-	if windows.quest and gained then return "quest" end
+	if windows.quest then return "quest" end
+	-- Gold a quest took as it was handed in.
+	for _, e in ipairs(evidence) do
+		if near(e) and e.source == "quest" then return "quest" end
+	end
 	return "other"
 end
 
@@ -145,6 +149,7 @@ local function onMoney()
 	for name, isOpen in pairs(open) do windows[name] = isOpen end
 	C_Timer.After(Money.SETTLE, function()
 		Money.Add(day, Money.Classify(delta, t, windows), delta)
+		Events.Fire(Events.MONEY_UPDATED)
 	end)
 end
 

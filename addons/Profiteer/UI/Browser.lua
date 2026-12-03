@@ -569,6 +569,12 @@ end)
 Events.On(Events.LEDGER_UPDATED, function()
 	if Browser.IsShown() and (state.tab == "ledger" or state.tab == "graph") then Browser.Refresh() end
 end)
+-- Gold changed: redraw the graph and gold by source.
+Events.On(Events.MONEY_UPDATED, function()
+	if Browser.IsShown() and (state.tab == "graph" or (state.tab == "ledger" and state.view == "gold")) then
+		Browser.Refresh()
+	end
+end)
 -- The deals worked out afresh: redraw the Flips tab.
 Events.On(Events.DEALS_UPDATED, function()
 	if Browser.IsShown() and state.tab == "flips" then Browser.Refresh() end

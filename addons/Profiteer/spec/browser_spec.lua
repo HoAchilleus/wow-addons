@@ -387,7 +387,7 @@ describe("Profiteer browser", function()
 			assert.is_false(parts.buttons.soldOnly:IsShown())
 			assert.are.same({ "Source", "Gained", "Spent" }, { parts.headers[1].label:GetText(),
 				parts.headers[2].label:GetText(), parts.headers[3].label:GetText() })
-			assert.matches("Quest rewards", cell(1, 1))       -- biggest net first
+			assert.matches("Quests", cell(1, 1))       -- biggest net first
 			assert.matches("50s", cell(1, 4))
 			assert.matches("Repairs", cell(2, 1))
 			parts.rows[2]:_Click()

@@ -35,6 +35,8 @@ All notable changes to Profiteer. The format follows
 
 ### Fixed
 
+- Gold a quest takes counts under Quests (it was Other), and the graph redraws as
+  your gold changes.
 - Sales whose invoice had no item name yet were put down to the wrong item, and
   its cost taken off them. They're now matched by subject or price, or shown as
   "Unknown item" with no profit or loss. Past ones are put right.
