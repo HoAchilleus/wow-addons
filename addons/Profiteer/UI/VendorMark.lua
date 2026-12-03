@@ -1,6 +1,6 @@
--- While a vendor is open, an icon at the top right of the items in your bags
--- that the tooltip advises selling to one. Works on Baganator's bags. /pf vendor turns
--- it off.
+-- While a vendor is open, a badge at the top right of the items in your bags
+-- that the tooltip advises selling to one: bright, to stand out from the item
+-- art. Works on Baganator's bags. /pf vendor turns it off.
 --
 -- Baganator's item buttons are reused as bags change: each one is checked
 -- again whenever Baganator fills it in. Advice takes a moment to work out, so
@@ -12,12 +12,14 @@ local VendorMark = {}
 ns.VendorMark = VendorMark
 
 local TEXTURE = "Interface\\GossipFrame\\VendorGossipIcon"   -- the game's own for vendors
-local SCALE = 0.45               -- of the button's size
+local SCALE = 0.5                -- of the button's size
+local FILL = { 1, 0, 0.8 }       -- bright pink: hardly any item art or quality border is
+local EDGE = 2                   -- the black edge round it
 local LAST_BAG = 5               -- 0 the backpack, 1-4 bags, 5 the reagent bag
 local BATCH = "vendormark"
 
 local buttons, known = {}, {}    -- every item button, as a list and a set
-local icons = {}                 -- [button] = its icon
+local icons = {}                 -- [button] = its badge
 local verdicts = {}              -- [item] = whether to sell it to a vendor
 local open, queued = false, false
 
@@ -42,6 +44,23 @@ local function itemOf(button)
 	return nil
 end
 
+-- The badge: a black edge, a bright fill and the vendor bag.
+local function createBadge(button)
+	local badge = CreateFrame("Frame", nil, button)
+	badge:SetPoint("TOPRIGHT")
+	badge:SetFrameLevel(button:GetFrameLevel() + 10)   -- over Baganator's own corner texts
+	local function layer(level, inset)
+		local texture = badge:CreateTexture(nil, level)
+		texture:SetPoint("TOPLEFT", inset, -inset)
+		texture:SetPoint("BOTTOMRIGHT", -inset, inset)
+		return texture
+	end
+	layer("BACKGROUND", 0):SetColorTexture(0, 0, 0, 1)
+	layer("BORDER", EDGE):SetColorTexture(FILL[1], FILL[2], FILL[3], 1)
+	layer("ARTWORK", EDGE):SetTexture(TEXTURE)
+	return badge
+end
+
 local function show(button, shown)
 	local icon = icons[button]
 	if not shown then
@@ -49,9 +68,7 @@ local function show(button, shown)
 		return
 	end
 	if not icon then
-		icon = button:CreateTexture(nil, "OVERLAY", nil, 7)
-		icon:SetTexture(TEXTURE)
-		icon:SetPoint("TOPRIGHT")
+		icon = createBadge(button)
 		icons[button] = icon
 	end
 	icon:SetSize(button:GetWidth() * SCALE, button:GetHeight() * SCALE)

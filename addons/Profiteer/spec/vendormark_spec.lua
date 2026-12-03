@@ -27,10 +27,13 @@ describe("Profiteer vendor icon", function()
 	local function settle() while wow.runTimers() > 0 do end end
 
 	local function marked(button)
-		for _, region in ipairs({ button:GetRegions() }) do
-			if region:GetTexture() == "Interface\\GossipFrame\\VendorGossipIcon" then return region:IsShown() end
-		end
-		return false
+		local badge = button:GetChildren()
+		if not badge then return false end
+		local edge, fill, bag = badge:GetRegions()
+		assert.are.same({ 0, 0, 0, 1 }, edge._color)
+		assert.are.same({ 1, 0, 0.8, 1 }, fill._color)
+		assert.are.equal("Interface\\GossipFrame\\VendorGossipIcon", bag:GetTexture())
+		return badge:IsShown()
 	end
 
 	before_each(function()

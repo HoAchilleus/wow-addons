@@ -243,8 +243,8 @@ not only the recipe data's items, so the saved variables grow with it.
 
 ### At a vendor
 
-With a vendor open, the items in your bags best sold to one get an icon at their
-top right: exactly those whose tooltip says **VENDOR**. It works on Baganator's bags, not
+With a vendor open, the items in your bags best sold to one get a pink badge at
+their top right: exactly those whose tooltip says **VENDOR**. It works on Baganator's bags, not
 the game's own. `/pf vendor` turns it off.
 
 ### Profession window
