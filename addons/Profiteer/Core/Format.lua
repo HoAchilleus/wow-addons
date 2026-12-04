@@ -40,7 +40,8 @@ function Format.Duration(seconds)
 	if days > 0 then parts[#parts + 1] = days .. "d" end
 	if hours > 0 then parts[#parts + 1] = hours .. "h" end
 	if minutes > 0 and days == 0 then parts[#parts + 1] = minutes .. "m" end
-	return #parts > 0 and table.concat(parts, " ") or (seconds .. "s")
+	-- Never "30s": it would read as 30 silver.
+	return #parts > 0 and table.concat(parts, " ") or (seconds > 0 and "<1m" or "0m")
 end
 
 -- 0.254 -> "25%"

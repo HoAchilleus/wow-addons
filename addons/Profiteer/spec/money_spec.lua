@@ -110,6 +110,25 @@ describe("Profiteer money", function()
 		assert.are.same({ 1000, 300 }, totals().mail)
 	end)
 
+	it("leaves out gold moved between your own characters by mail", function()
+		ProfiteerDB.characters["Alt-5106"] = {}
+		local sending = 5000
+		_G.GetSendMailMoney = function() return sending end
+		_G.GetSendMailPrice = function() return 30 end
+		wow.track("GetSendMailMoney", "GetSendMailPrice")
+		wow.fire("MAIL_SHOW")
+		ns.Trades.OnSendMail("alt")                     -- any case, with or without the realm
+		goldBecomes(4970)
+		settle()
+		ns.Trades.OnSendMail("Stranger")
+		goldBecomes(-60)
+		settle()
+		assert.are.same({ 0, 5030 }, totals().mail)
+		assert.is_nil(totals().alts)
+		assert.is_true(ns.Store.IsOwnCharacter("Alt-Somewhere"))
+		assert.is_false(ns.Store.IsOwnCharacter("Stranger"))
+	end)
+
 	it("knows flights, trades and training by their windows", function()
 		wow.fire("TAXIMAP_OPENED")
 		goldBecomes(9950)

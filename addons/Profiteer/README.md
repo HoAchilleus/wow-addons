@@ -79,7 +79,8 @@ It records:
 - **Auction house** trades from the mailbox, as you collect each mail:
   purchases, sales (after the AH cut), and auctions that expired or were
   cancelled. Whatever window you buy and sell with, the mail is the same.
-- **Vendor** purchases, and items sold to a vendor.
+- **Vendor** purchases, items sold to a vendor (one by one, by the Sell junk
+  button, or by an addon like Scrap), and items bought back.
 - **Crafts**, using up their reagents and adding what they made.
 - **Farmed**: everything you loot or gather, from your loot messages. Items
   without an AH price (grey loot, soulbound gear) are valued at what a vendor
@@ -109,7 +110,8 @@ days, or all time) and a view:
 
 - **Gold by source**: every change in your gold, trades or not, gained and
   spent per source: AH sales, purchases and deposits, vendor sales and
-  purchases, quest rewards, looted gold, mail, player trades, repairs,
+  purchases, quest rewards, looted gold, mail with other players (gold moved
+  between your own characters is left out), player trades, repairs,
   flights, training, and other. The summary's **Gold, all sources** section
   gives the net over the period.
 - **Runs & sessions**: each dungeon run, raid, and stretch of questing or

@@ -46,12 +46,19 @@ describe("Profiteer trades", function()
 			-- Merchants
 			GetMerchantNumItems = function() return #merchant end,
 			GetMerchantItemID = function(i) return merchant[i] and merchant[i].item end,
-			C_MerchantFrame = { GetItemInfo = function(i) return merchant[i] and merchant[i].info end },
+			C_MerchantFrame = {
+				GetItemInfo = function(i) return merchant[i] and merchant[i].info end,
+				SellAllJunkItems = function() collected[#collected + 1] = "junk" end,
+			},
 			BuyMerchantItem = function() end,
+			BuybackItem = function(i) collected[#collected + 1] = "buyback " .. i end,
+			GetBuybackItemLink = function(i) return i == 1 and link(OUTPUT) or nil end,
+			GetBuybackItemInfo = function(i) if i == 1 then return "x", nil, 60, 3 end end,
 			MerchantFrame = { IsShown = function() return merchantOpen end },
 			C_Container = {
 				UseContainerItem = function() end,
 				GetContainerItemInfo = function(b, s) return bag[b .. ":" .. s] end,
+				GetContainerNumSlots = function(b) return b == 0 and 4 or 0 end,
 			},
 			-- Loot
 			LOOT_ITEM_SELF = "You receive loot: %s.",
@@ -201,6 +208,22 @@ describe("Profiteer trades", function()
 			merchantOpen = true
 			C_Container.UseContainerItem(0, 1)
 			assert.are.same({ "sell_vendor", OUTPUT, 3, 30 }, { last().kind, last().item, last().n, last().money })
+		end)
+
+		it("records what the Sell junk button sells: the grey items", function()
+			merchantOpen = true
+			bag["0:1"] = { itemID = OUTPUT, stackCount = 3, quality = 0 }
+			bag["0:2"] = { itemID = VIAL, stackCount = 5, quality = 1 }
+			C_MerchantFrame.SellAllJunkItems()
+			assert.are.same({ "junk" }, collected)
+			assert.are.equal(1, #events())
+			assert.are.same({ "sell_vendor", OUTPUT, 3 }, { last().kind, last().item, last().n })
+		end)
+
+		it("records buying back what you sold as buying it", function()
+			BuybackItem(1)
+			assert.are.same({ "buyback 1" }, collected)
+			assert.are.same({ "buy_vendor", OUTPUT, 3, -60 }, { last().kind, last().item, last().n, last().money })
 		end)
 	end)
 

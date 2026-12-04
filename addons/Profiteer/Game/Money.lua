@@ -36,6 +36,10 @@ Money.SOURCES = {
 	{ key = "training", text = "Training" },
 	{ key = "other", text = "Other" },
 }
+-- Gold moved between your own characters, by mail: left out, as your gold
+-- hasn't changed.
+Money.ALTS = "alts"
+
 local TEXT = {}
 for _, source in ipairs(Money.SOURCES) do TEXT[source.key] = source.text end
 function Money.SourceText(key) return TEXT[key] or key end
@@ -88,8 +92,8 @@ function Money.Classify(delta, t, windows)
 		end
 		return "ah_purchase"
 	end
-	-- Gold sent or received by mail (and postage): between your own
-	-- characters, it nets out here.
+	-- Gold sent or received by mail (and postage), other than between your
+	-- own characters.
 	if windows.mail then return "mail" end
 	if windows.taxi and not gained then return "travel" end
 	if windows.trainer and not gained then return "training" end
@@ -183,7 +187,7 @@ local function onMoney()
 	for name, isOpen in pairs(open) do windows[name] = isOpen end
 	C_Timer.After(Money.SETTLE, function()
 		local source = Money.Classify(delta, t, windows)
-		Money.Add(day, source, delta)
+		if source ~= Money.ALTS then Money.Add(day, source, delta) end
 		Events.Fire(Events.MONEY_UPDATED, source, delta)
 	end)
 end

@@ -138,6 +138,7 @@ describe("Profiteer in the game", function()
 			assert.are.equal("3d 23h", ns.Format.Duration(342000))
 			assert.are.equal("1h", ns.Format.Duration(3600))
 			assert.are.equal("10m", ns.Format.Duration(600))
+			assert.are.equal("<1m", ns.Format.Duration(21))   -- not "21s", which reads as silver
 		end)
 	end)
 

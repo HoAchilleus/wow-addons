@@ -98,6 +98,7 @@ function Trades.LoadInvoices()
 end
 
 local MAX_ATTACHMENTS = 16
+local LAST_BAG = 5   -- 0 the backpack, 1-4 bags, 5 the reagent bag
 
 -- The item, count and name of a mail's attachments: the one at `slot`, or all.
 local function attached(index, slot)
@@ -112,8 +113,13 @@ end
 -- What's in the mail at `index`, read before it's collected. `taking` is
 -- "money", "item" (the attachment at `slot`) or "all".
 function Trades.OnCollect(index, taking, slot)
-	local _, _, _, subject, money, _, _, hasItem = GetInboxHeaderInfo(index)
+	local _, _, sender, subject, money, _, _, hasItem = GetInboxHeaderInfo(index)
 	local invoiceType, itemName, _, bid, _, _, consignment, _, _, _, count = GetInboxInvoiceInfo(index)
+	-- Gold from another of your characters: your gold, moved.
+	if not invoiceType and taking ~= "item" and (money or 0) > 0 and not secret(sender)
+		and Store.IsOwnCharacter(sender) then
+		ns.Money.Evidence(ns.Money.ALTS, money)
+	end
 	local attachment, taken, inMail, attachmentName
 	if hasItem then
 		attachment, taken, attachmentName = attached(index, taking == "item" and (slot or 1) or nil)
@@ -156,23 +162,31 @@ function Trades.OnCollect(index, taking, slot)
 	return nil
 end
 
--- Mail isn't protected, so these are wrapped to read each mail before the
--- request to collect it goes off (and the mail changes).
-local function wrapMail()
-	local wraps = {
-		TakeInboxMoney = function(index) Trades.OnCollect(index, "money") end,
-		TakeInboxItem = function(index, slot) Trades.OnCollect(index, "item", slot) end,
-		AutoLootMailItem = function(index) Trades.OnCollect(index, "all") end,
-	}
-	for name, before in pairs(wraps) do
-		local original = _G[name]
-		if type(original) == "function" then
-			_G[name] = function(...)
-				pcall(before, ...)
-				return original(...)
-			end
-		end
+-- Gold sent to another of your characters, postage and all: your gold, moved.
+function Trades.OnSendMail(recipient)
+	local money = GetSendMailMoney and GetSendMailMoney() or 0
+	if money > 0 and not secret(recipient) and Store.IsOwnCharacter(recipient) then
+		ns.Money.Evidence(ns.Money.ALTS, -(money + (GetSendMailPrice and GetSendMailPrice() or 0)))
 	end
+end
+
+-- Calls `before` with a function's arguments before it runs: for functions
+-- that change what they act on (a mail collected, a buyback bought), so it's
+-- read first. Only for ones that aren't protected.
+local function wrap(container, name, before)
+	local original = container and container[name]
+	if type(original) ~= "function" then return end
+	container[name] = function(...)
+		pcall(before, ...)
+		return original(...)
+	end
+end
+
+local function wrapMail()
+	wrap(_G, "TakeInboxMoney", function(index) Trades.OnCollect(index, "money") end)
+	wrap(_G, "TakeInboxItem", function(index, slot) Trades.OnCollect(index, "item", slot) end)
+	wrap(_G, "AutoLootMailItem", function(index) Trades.OnCollect(index, "all") end)
+	wrap(_G, "SendMail", function(recipient) Trades.OnSendMail(recipient) end)
 end
 
 ---------------------------------------------------------------------------
@@ -195,6 +209,27 @@ function Trades.OnMerchantBuy(index, quantity)
 	stack = math.max(1, stack or 1)
 	local n = quantity or stack
 	return recorded(Ledger.Buy(context(), "buy_vendor", item, n, price / stack * n))
+end
+
+-- Buying back something you sold: bought again, at what you sold it for.
+function Trades.OnBuyback(index)
+	local item = itemFromLink(GetBuybackItemLink(index))
+	local _, _, price, quantity = GetBuybackItemInfo(index)
+	if not item or not price or price <= 0 then return nil end
+	return recorded(Ledger.Buy(context(), "buy_vendor", item, math.max(1, quantity or 1), price))
+end
+
+-- The merchant's Sell junk button: sells every grey item in your bags.
+local POOR = 0
+function Trades.OnSellJunk()
+	local sold = {}
+	for bag = 0, LAST_BAG do
+		for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+			local info = C_Container.GetContainerItemInfo(bag, slot)
+			if info and info.quality == POOR then sold[#sold + 1] = Trades.OnUseContainerItem(bag, slot) end
+		end
+	end
+	return sold
 end
 
 local function merchantOpen()
@@ -326,6 +361,8 @@ function Trades.Init()
 	if BuyMerchantItem and not hooked.merchant then
 		hooked.merchant = true
 		hooksecurefunc("BuyMerchantItem", Trades.OnMerchantBuy)
+		wrap(_G, "BuybackItem", function(index) Trades.OnBuyback(index) end)
+		wrap(C_MerchantFrame, "SellAllJunkItems", function() Trades.OnSellJunk() end)
 	end
 	if BuyTrainerService and not hooked.trainer then
 		hooked.trainer = true

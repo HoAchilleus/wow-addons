@@ -49,6 +49,11 @@ All notable changes to Profiteer. The format follows
 
 ### Fixed
 
+- Items sold with the merchant's Sell junk button are recorded as sales, and
+  buying something back counts as buying it, not as a repair.
+- Gold mailed between your own characters is left out of Gold by source: your
+  gold hasn't changed.
+- Times under a minute read "<1m", not "21s", which showed as silver.
 - Gold a quest takes counts under Quests (it was Other), and the graph redraws as
   your gold changes.
 - Sales whose invoice had no item name yet were put down to the wrong item, and

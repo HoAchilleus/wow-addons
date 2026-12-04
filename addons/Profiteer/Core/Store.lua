@@ -159,6 +159,16 @@ function Store.History()
 	return sub(sub(ProfiteerDB.realms, Store.RealmKey()), "history")
 end
 
+-- Whether `name` ("Name" or "Name-Realm") is one of your characters.
+function Store.IsOwnCharacter(name)
+	if type(name) ~= "string" or name == "" then return false end
+	name = name:match("^[^%-]+"):lower()
+	for key in pairs(ProfiteerDB.characters) do
+		if key:match("^[^%-]+"):lower() == name then return true end
+	end
+	return false
+end
+
 function Store.Character()
 	local char = sub(ProfiteerDB.characters, Store.CharacterKey())
 	sub(char, "known")
