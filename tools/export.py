@@ -190,11 +190,16 @@ def profits(event: dict) -> tuple[float | None, float | None]:
 def export_events(db: sqlite3.Connection, account: str, ledger: dict) -> int:
     """Adds transactions not already there, and refreshes those that are.
     Returns how many were new."""
-    new = 0
+    new, seen = 0, {}
     for e in as_list(ledger.get("events", {})):
         ts = int(e.get("t", 0))
         key = "|".join(str(x) for x in (account, ts, e.get("who"), e.get("kind"), e.get("item"), e.get("n"),
                                         e.get("money"), e.get("spell")))
+        # Identical transactions in the same second (several stacks bought at
+        # once) are each their own: the second is "#1", and so on.
+        seen[key] = seen.get(key, -1) + 1
+        if seen[key]:
+            key += f"#{seen[key]}"
         cash_profit, craft_profit = profits(e)
         day = (datetime.fromtimestamp(ts).date() - DAY_ZERO).days
         row = (account, ts, time_text(ts), day, day_date(day), e.get("who"), e.get("kind"), e.get("item"),

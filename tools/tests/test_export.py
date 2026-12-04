@@ -202,3 +202,12 @@ def test_adds_new_columns_to_an_older_database():
     export.add_columns(db)
     export.add_columns(db)
     assert {"partner", "deposit"} <= {row[1] for row in db.execute("PRAGMA table_info(events)")}
+
+
+def test_keeps_identical_transactions_in_the_same_second(tmp_path):
+    db = sqlite3.connect(tmp_path / "x.sqlite")
+    db.executescript(export.SCHEMA)
+    export.add_columns(db)
+    stack = {"t": 1796000000, "who": "Crafter-5106", "kind": "buy_ah", "item": 2447, "n": 20, "money": -200}
+    assert export.export_events(db, "A", {"events": [stack, dict(stack)]}) == 2
+    assert export.export_events(db, "A", {"events": [stack, dict(stack)]}) == 0
