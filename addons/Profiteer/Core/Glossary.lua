@@ -29,6 +29,20 @@ local ALL = {
 
 local BY_VIEW = {
 	gold = { ["Net"] = "Gained minus spent." },
+	sessions = {
+		["Net"] = "Loot at what it was worth as it dropped, plus gold looted and from quests, less consumables "
+			.. "used, repairs, flights and trades.",
+		["Time"] = "Time spent in it, not counting gaps of over 5 minutes (AFK).",
+		["Per hour"] = "Net for each hour of that time.",
+		["Where"] = "The dungeon or raid, or the zone a session in the world started in.",
+	},
+	activities = {
+		["Avg net"] = "Net per run or session, on average.",
+		["Avg time"] = "Time per run or session, on average, not counting AFK.",
+		["Per hour"] = "Net over all of them, for each hour spent.",
+		["Runs"] = "How many runs or sessions.",
+		["Total"] = "Net over all of them.",
+	},
 	flips = {
 		["Profit"] = "Selling at its normal price, after the AH cut, minus the price now.",
 		["Buy at"] = "The cheapest listing now.",

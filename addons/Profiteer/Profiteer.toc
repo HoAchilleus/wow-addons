@@ -33,7 +33,9 @@ Game\AuctionatorSource.lua
 Game\Vendor.lua
 Game\Seen.lua
 Game\Prices.lua
+Game\Sessions.lua
 Game\Trades.lua
+Game\Consumables.lua
 Game\PlayerTrades.lua
 Game\Sync.lua
 Game\Money.lua
@@ -43,6 +45,7 @@ Game\Advice.lua
 
 Views\RecipeList.lua
 Views\LedgerView.lua
+Views\SessionView.lua
 Views\Graph.lua
 Views\FlipList.lua
 

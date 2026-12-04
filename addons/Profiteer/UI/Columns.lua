@@ -40,6 +40,16 @@ Columns.VIEWS = {
 		column("revenue", "Revenue", 75), column("cashProfit", "Cash profit", 75),
 		column("craftProfit", "Craft profit", 75), column("net", "Net", 75),
 	},
+	sessions = {
+		column("t", "When", 88, "LEFT"), column("what", "What", 75, "LEFT"), column("name", "Where", 175, "LEFT"),
+		column("duration", "Time", 60), column("net", "Net", 80), column("perHour", "Per hour", 80),
+		column("who", "Who", 70, "LEFT", 8),
+	},
+	activities = {
+		column("name", "Where", 190, "LEFT"), column("what", "What", 80, "LEFT"), column("runs", "Runs", 45),
+		column("duration", "Avg time", 70), column("net", "Avg net", 80), column("perHour", "Per hour", 80),
+		column("total", "Total", 85),
+	},
 	gold = {
 		column("name", "Source", 200, "LEFT"), column("gained", "Gained", 100), column("spent", "Spent", 100),
 		column("net", "Net", 100),
@@ -57,7 +67,8 @@ for _, cols in pairs(Columns.VIEWS) do Columns.MAX = math.max(Columns.MAX, #cols
 
 -- What each view sorts by at first.
 Columns.DEFAULT_SORT = { crafts = "profit", cooldowns = "profit", events = "t", items = "cashProfit",
-	recipes = "cashProfit", gold = "net", flips = "profit" }
+	recipes = "cashProfit", gold = "net", flips = "profit",
+	sessions = "t", activities = "perHour" }
 
 -- Columns of text, which sort A to Z first; numbers sort biggest first.
 Columns.TEXT = { name = true, profession = true, shared = true, station = true, what = true, who = true,
@@ -106,6 +117,11 @@ local CELLS = {
 	revenue = function(row) return row.revenue > 0 and money(row.revenue) or grey("-") end,
 	spent = function(row) return row.spent > 0 and money(row.spent) or grey("-") end,
 	gained = function(row) return row.gained > 0 and money(row.gained) or grey("-") end,
+	-- Runs and sessions
+	duration = function(row) return row.duration > 0 and Format.Duration(row.duration) or grey("-") end,
+	perHour = function(row) return money(row.perHour, true) end,
+	total = function(row) return money(row.total, true) end,
+	runs = function(row) return count(row.runs) end,
 	-- Flips
 	price = function(row) return money(row.price) end,
 	normal = function(row) return money(row.normal) end,

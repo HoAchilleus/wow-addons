@@ -150,7 +150,14 @@ local function updateControls()
 	buttons.search:SetShown(not graph)
 	-- The item filters apply to items; Sold only to items and recipes.
 	buttons.items:SetShown(ledger and (state.view == "events" or state.view == "items"))
-	buttons.soldOnly:SetShown(ledger and state.view ~= "gold")
+	buttons.soldOnly:SetShown(ledger and (state.view == "events" or state.view == "items" or state.view == "recipes"))
+	-- A session in the world picked: count it as the other.
+	local session = ledger and state.view == "sessions" and state.selected and state.selected.session
+	local world = session and ns.Sessions.IsWorld(session)
+	buttons.relabel:SetShown(world and true or false)
+	if world then
+		buttons.relabel:SetText(ns.Sessions.Kind(session) == "questing" and "Count as farming" or "Count as questing")
+	end
 	for _, name in ipairs({ "profession", "show", "profitable", "period", "view", "items", "soldOnly", "series",
 		"graphPeriod", "flipMinProfit", "flipBudget" }) do
 		buttons[name]:Update()
@@ -217,7 +224,8 @@ local function footerText()
 		if not AuctionatorSource.Available() then return "Auctionator isn't loaded: no auction prices." end
 	end
 	local noun = state.tab == "flips" and "deals" or state.tab ~= "ledger" and "recipes"
-		or ({ events = "transactions", items = "items", recipes = "recipes", gold = "sources" })[state.view]
+		or ({ events = "transactions", items = "items", recipes = "recipes", gold = "sources",
+		sessions = "runs and sessions", activities = "activities" })[state.view]
 	if state.tab ~= "ledger" and state.tab ~= "flips" then
 		if not AuctionatorSource.Available() then return "Auctionator isn't loaded: no auction prices." end
 		if #list == 0 and state.scope == "seen" and not state.character then
@@ -259,6 +267,8 @@ end
 local function same(a, b)
 	if a.event or b.event then return a.event == b.event end
 	if a.source or b.source then return a.source == b.source end
+	if a.session or b.session then return a.session == b.session end
+	if a.activity or b.activity then return a.activity == b.activity end
 	if a.recipe or b.recipe then return a.recipe ~= nil and b.recipe ~= nil and a.recipe.spell == b.recipe.spell end
 	return a.item == b.item
 end
@@ -271,7 +281,7 @@ local function itemOf(row)
 end
 
 local VIEWS = { events = LedgerView.Events, items = LedgerView.Items, recipes = LedgerView.Recipes,
-	gold = LedgerView.GoldSources }
+	gold = LedgerView.GoldSources, sessions = ns.SessionView.Rows, activities = ns.SessionView.Activities }
 
 -- The Graph tab: the chart in place of the table, and its summary.
 local function drawGraph()
@@ -423,6 +433,14 @@ local function buildFilters()
 			changed()
 		end)
 	buttons.soldOnly:SetPoint("LEFT", buttons.items, "RIGHT", 8, 0)
+	buttons.relabel = Widgets.Button(frame, 150, nil, function()
+		local session = state.selected and state.selected.session
+		if not (session and ns.Sessions.IsWorld(session)) then return end
+		local other = ns.Sessions.Kind(session) == "questing" and "farming" or "questing"
+		session.label = other ~= session.kind and other or nil
+		Browser.Refresh()
+	end)
+	buttons.relabel:SetPoint("LEFT", buttons.view, "RIGHT", 8, 0)
 
 	-- Flips, in the same place
 	buttons.flipMinProfit = Widgets.Dropdown(frame, 130, Widgets.Choices(FlipList.MIN_PROFITS, state, "flipMinProfit",
@@ -523,6 +541,7 @@ local function buildTable()
 				return
 			end
 			state.selected = self.row
+			updateControls()
 			drawRows()
 			drawDetails()
 		end)

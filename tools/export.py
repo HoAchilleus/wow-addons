@@ -18,6 +18,9 @@ does, and `date` is that day):
     events          every transaction, with both profits on sales
     event_sources   where a sale's or craft's items came from (bought, farmed...)
     event_recipes   the recipes that made a sale's items, and their cost
+    event_sessions  the runs and sessions a sale's items were looted in
+    sessions        dungeon runs, raids, and questing and farming in the world: time and quests
+    session_money   gold per session by source (looted, quests, repairs, flights, trades)
     prices          daily AH prices per auction house: low, high, quantity listed
     money           gold gained and spent per source per day
     gold            gold on all characters per day
@@ -60,7 +63,13 @@ CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY, key TEXT UNIQUE, account TEXT, ts INTEGER, time TEXT, day INTEGER, date TEXT,
     who TEXT, kind TEXT, item INTEGER, n INTEGER, money INTEGER, cash REAL, value REAL, estimated INTEGER,
     spell INTEGER, src TEXT, recipe_item INTEGER, cash_profit REAL, craft_profit REAL,
-    partner TEXT, deposit INTEGER);
+    partner TEXT, deposit INTEGER, session INTEGER);
+CREATE TABLE IF NOT EXISTS event_sessions (event_id INTEGER, session INTEGER, n INTEGER);
+CREATE TABLE IF NOT EXISTS sessions (
+    account TEXT, id INTEGER, who TEXT, kind TEXT, label TEXT, place TEXT, start INTEGER, start_time TEXT,
+    last INTEGER, active INTEGER, quests INTEGER, PRIMARY KEY (account, id));
+CREATE TABLE IF NOT EXISTS session_money (account TEXT, id INTEGER, source TEXT, copper INTEGER,
+    PRIMARY KEY (account, id, source));
 CREATE INDEX IF NOT EXISTS events_by_day ON events (day);
 CREATE INDEX IF NOT EXISTS events_by_item ON events (item);
 CREATE TABLE IF NOT EXISTS event_sources (event_id INTEGER, src TEXT, n INTEGER);
@@ -131,7 +140,7 @@ CREATE VIEW v_gold_by_source AS
     FROM money GROUP BY source ORDER BY net DESC;
 """
 
-CURRENT_TABLES = ("characters", "known_recipes", "lots", "vendor_prices", "recipe_status")
+CURRENT_TABLES = ("sessions", "session_money", "characters", "known_recipes", "lots", "vendor_prices", "recipe_status")
 
 
 def day_date(day: int) -> str:
@@ -205,7 +214,7 @@ def export_events(db: sqlite3.Connection, account: str, ledger: dict) -> int:
         row = (account, ts, time_text(ts), day, day_date(day), e.get("who"), e.get("kind"), e.get("item"),
                e.get("n"), e.get("money"), e.get("cash"), e.get("value"), 1 if e.get("est") else 0, e.get("spell"),
                e.get("src"), e.get("recipeItem"), cash_profit, craft_profit,
-               e.get("partner"), e.get("deposit"))
+               e.get("partner"), e.get("deposit"), e.get("session"))
         existing = db.execute("SELECT id FROM events WHERE key = ?", (key,)).fetchone()
         if existing:
             # Already exported: refresh it, in case it was changed since (corrected by hand, say).
@@ -213,20 +222,23 @@ def export_events(db: sqlite3.Connection, account: str, ledger: dict) -> int:
             db.execute(
                 "UPDATE events SET account = ?, ts = ?, time = ?, day = ?, date = ?, who = ?, kind = ?, item = ?,"
                 " n = ?, money = ?, cash = ?, value = ?, estimated = ?, spell = ?, src = ?, recipe_item = ?,"
-                " cash_profit = ?, craft_profit = ?, partner = ?, deposit = ? WHERE id = ?", (*row, event_id))
+                " cash_profit = ?, craft_profit = ?, partner = ?, deposit = ?, session = ? WHERE id = ?", (*row, event_id))
             db.execute("DELETE FROM event_sources WHERE event_id = ?", (event_id,))
             db.execute("DELETE FROM event_recipes WHERE event_id = ?", (event_id,))
+            db.execute("DELETE FROM event_sessions WHERE event_id = ?", (event_id,))
         else:
             event_id = db.execute(
                 "INSERT INTO events (key, account, ts, time, day, date, who, kind, item, n, money, cash, value,"
-                " estimated, spell, src, recipe_item, cash_profit, craft_profit, partner, deposit)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (key, *row)).lastrowid
+                " estimated, spell, src, recipe_item, cash_profit, craft_profit, partner, deposit, session)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (key, *row)).lastrowid
             new += 1
         for src, n in (e.get("from") or {}).items():
             db.execute("INSERT INTO event_sources VALUES (?, ?, ?)", (event_id, src, n))
         for spell, part in (e.get("spells") or {}).items():
             db.execute("INSERT INTO event_recipes VALUES (?, ?, ?, ?, ?)",
                        (event_id, spell, part.get("n"), part.get("cash"), part.get("value")))
+        for session, n in (e.get("sessions") or {}).items():
+            db.execute("INSERT INTO event_sessions VALUES (?, ?, ?)", (event_id, session, n))
     return new
 
 
@@ -257,6 +269,12 @@ def export_history(db: sqlite3.Connection, account: str, saved: dict) -> None:
 def export_current(db: sqlite3.Connection, account: str, saved: dict) -> None:
     for table in CURRENT_TABLES:
         db.execute(f"DELETE FROM {table} WHERE account = ?", (account,))
+    for s in as_list(saved.get("sessions") or {}):
+        db.execute("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (
+            account, s.get("id"), s.get("who"), s.get("kind"), s.get("label"), s.get("place"), s.get("start"),
+            time_text(int(s.get("start", 0))), s.get("last"), s.get("active"), s.get("quests")))
+        for source, copper in (s.get("money") or {}).items():
+            db.execute("INSERT INTO session_money VALUES (?, ?, ?, ?)", (account, s.get("id"), source, copper))
     for character, data in (saved.get("characters") or {}).items():
         db.execute("INSERT INTO characters VALUES (?, ?, ?)", (account, character, data.get("money")))
         for spell, known in (data.get("known") or {}).items():
@@ -282,7 +300,7 @@ def export_current(db: sqlite3.Connection, account: str, saved: dict) -> None:
 def add_columns(db: sqlite3.Connection) -> None:
     """Adds the columns a database from an earlier version doesn't have."""
     existing = {row[1] for row in db.execute("PRAGMA table_info(events)")}
-    for name, kind in (("partner", "TEXT"), ("deposit", "INTEGER")):
+    for name, kind in (("partner", "TEXT"), ("deposit", "INTEGER"), ("session", "INTEGER")):
         if name not in existing:
             db.execute(f"ALTER TABLE events ADD COLUMN {name} {kind}")
 

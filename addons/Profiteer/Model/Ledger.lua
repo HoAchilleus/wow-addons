@@ -12,9 +12,11 @@
 --   craft profit  proceeds - value: what you made over selling the mats
 --
 -- ProfiteerDB.ledger = {
---   lots = { [item] = { { n, cash, value, src, spell, t, est }, ... } },   oldest first
+--   lots = { [item] = { { n, cash, value, src, spell, t, est, session }, ... } },   oldest first
 --   events = { { t, who, kind, item, n, money, cash, value, est, from, spells, spell,
---              partner (who a trade was with), deposit (returned with an AH sale) }, ... },
+--              partner (who a trade was with), deposit (returned with an AH sale),
+--              session (the run or session loot came from, or a consumable was used in),
+--              sessions = { [session] = n } (where the items a sale sold came from) }, ... },
 --   names = { [name] = item },   for invoices that only name the item
 -- }
 local _, ns = ...
@@ -27,6 +29,7 @@ Ledger.KINDS = {
 	buy_ah = -1, buy_vendor = -1, farm = 0, craft = 0, sell_ah = 1, sell_vendor = 1,
 	expired = 0, cancelled = 0, learn = -1,
 	trade = 0,   -- gold to or from another player: not a sale, so no profit
+	use = 0,     -- a consumable used up
 }
 
 local function db()
@@ -40,11 +43,12 @@ end
 Ledger.DB = db
 
 -- Adds `n` of an item at `cash` and `value` per item (`est` if that's partly
--- estimated).
-function Ledger.Add(item, n, cash, value, src, spell, t, est)
+-- estimated), from `session` if it was looted in one.
+function Ledger.Add(item, n, cash, value, src, spell, t, est, session)
 	if n <= 0 then return end
 	local lots = db().lots[item] or {}
-	lots[#lots + 1] = { n = n, cash = cash, value = value, src = src, spell = spell, t = t, est = est or nil }
+	lots[#lots + 1] = { n = n, cash = cash, value = value, src = src, spell = spell, t = t, est = est or nil,
+		session = session }
 	db().lots[item] = lots
 end
 
@@ -73,10 +77,11 @@ end
 -- (owned before Profiteer, or from somewhere it can't see) are costed at
 -- `fallback` per item for both cash and value, and the result marked
 -- estimated. Returns { cash, value, est, from = { [src] = n },
--- spells = { [spell] = { n, cash, value } } }: what each recipe made of it,
--- and what that part cost.
+-- spells = { [spell] = { n, cash, value } }, sessions = { [session] = n } }:
+-- what each recipe made of it and what that part cost, and how many were
+-- looted in each session.
 function Ledger.Take(item, n, fallback)
-	local out = { cash = 0, value = 0, est = false, from = {}, spells = {} }
+	local out = { cash = 0, value = 0, est = false, from = {}, spells = {}, sessions = {} }
 	local lots = db().lots[item] or {}
 	while n > 0 and #lots > 0 do
 		local lot = lots[1]
@@ -90,6 +95,7 @@ function Ledger.Take(item, n, fallback)
 			part.n, part.cash, part.value = part.n + used, part.cash + used * lot.cash, part.value + used * lot.value
 			out.spells[lot.spell] = part
 		end
+		if lot.session then out.sessions[lot.session] = (out.sessions[lot.session] or 0) + used end
 		lot.n = lot.n - used
 		n = n - used
 		if lot.n <= 0 then table.remove(lots, 1) end
@@ -111,7 +117,8 @@ local function record(event)
 end
 
 -- The calls below take `ctx` = { t = time, who = character key,
--- market = function(item) -> AH price per item or nil }.
+-- market = function(item) -> AH price per item or nil, session = the run or
+-- session under way, if any }.
 
 local function market(ctx, item)
 	return ctx.market and ctx.market(item) or 0
@@ -127,8 +134,18 @@ end
 -- Looted or gathered `n`: free in cash, worth the AH price that day.
 function Ledger.Farm(ctx, item, n)
 	local value = market(ctx, item)
-	Ledger.Add(item, n, 0, value, "farmed", nil, ctx.t)
-	return record({ t = ctx.t, who = ctx.who, kind = "farm", item = item, n = n, money = 0, value = value * n })
+	Ledger.Add(item, n, 0, value, "farmed", nil, ctx.t, nil, ctx.session)
+	return record({ t = ctx.t, who = ctx.who, kind = "farm", item = item, n = n, money = 0, value = value * n,
+		session = ctx.session })
+end
+
+-- Used up `n` of a consumable: what it cost, and what it could have sold for.
+function Ledger.Use(ctx, item, n)
+	local used = Ledger.Take(item, n, market(ctx, item))
+	return record({
+		t = ctx.t, who = ctx.who, kind = "use", item = item, n = n, money = 0, cash = used.cash, value = used.value,
+		est = used.est or nil, session = ctx.session,
+	})
 end
 
 -- Crafted `recipe` once, making `made` items: uses up the reagents and adds
@@ -153,7 +170,7 @@ function Ledger.Sell(ctx, kind, item, n, proceeds)
 	return record({
 		t = ctx.t, who = ctx.who, kind = kind, item = item, n = n, money = proceeds,
 		cash = used.cash, value = used.value, est = used.est or nil, from = used.from,
-		spells = next(used.spells) and used.spells or nil,
+		spells = next(used.spells) and used.spells or nil, sessions = next(used.sessions) and used.sessions or nil,
 	})
 end
 

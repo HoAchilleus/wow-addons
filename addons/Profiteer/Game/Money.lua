@@ -131,10 +131,12 @@ end
 
 -- What running costs are: gold spent on the way to a profit. Trades with
 -- players count net, the others what you spent.
-Money.COSTS = { "trade", "travel", "repair", "training", "quest", "ah_deposit" }
+Money.COSTS = { "trade", "travel", "repair", "training", "quest", "ah_deposit", "consumables" }
+TEXT.consumables = "Consumables used"
 
 -- Running costs: { [day] = { [source] = copper } }. Deposits count less those
 -- returned as auctions sold, from the day both started being recorded.
+-- Consumables used count at what they cost you.
 function Money.CostsByDay()
 	local byDay = {}
 	local function add(day, source, copper)
@@ -156,6 +158,7 @@ function Money.CostsByDay()
 			local day = Store.DayOf(e.t)
 			if day >= depositsFrom then add(day, "ah_deposit", -e.deposit) end
 		end
+		if e.kind == "use" then add(Store.DayOf(e.t), "consumables", e.cash or 0) end
 	end
 	return byDay
 end
@@ -179,8 +182,9 @@ local function onMoney()
 	local t, day, windows = now(), Store.Today(), {}
 	for name, isOpen in pairs(open) do windows[name] = isOpen end
 	C_Timer.After(Money.SETTLE, function()
-		Money.Add(day, Money.Classify(delta, t, windows), delta)
-		Events.Fire(Events.MONEY_UPDATED)
+		local source = Money.Classify(delta, t, windows)
+		Money.Add(day, source, delta)
+		Events.Fire(Events.MONEY_UPDATED, source, delta)
 	end)
 end
 

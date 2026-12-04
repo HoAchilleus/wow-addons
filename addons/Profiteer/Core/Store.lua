@@ -13,6 +13,7 @@
 --   gold = { [day] = copper on all your characters },
 --   money = { [day] = { [source] = { gained, spent } } },   see Game/Money.lua
 --   depositsFrom = day,   the first that AH deposits count as a cost
+--   sessions = { dungeon runs, raids, questing and farming },   see Game/Sessions.lua
 -- }
 local _, ns = ...
 

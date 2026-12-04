@@ -112,6 +112,37 @@ days, or all time) and a view:
   purchases, quest rewards, looted gold, mail, player trades, repairs,
   flights, training, and other. The summary's **Gold, all sources** section
   gives the net over the period.
+- **Runs & sessions**: each dungeon run, raid, and stretch of questing or
+  farming out in the world: how long it took, its net, and its net per hour.
+- **By activity**: the same grouped, each dungeon and raid on its own and
+  questing and farming as one each, to compare gold per hour.
+
+### Runs and sessions
+
+A **run** lasts from entering a dungeon or raid to leaving it. Running back in
+after dying keeps the same run going; going back in alive starts a new one.
+
+Out in the world, a **session** starts with the first thing that earns or costs
+something (loot, a fight, a consumable) and ends on entering a capital city or
+an instance. It's **questing** if it has quest progress (kills and items
+towards a quest, hand-ins), and **farming** if not; herbing and mob loot along
+the way count towards either. 15 minutes without quest progress splits farming
+off from questing, and quest progress after 15 minutes of farming splits
+questing off. Quests handed in at a city count for the last session out in the
+world, and repairs for the last session of any kind. Pick a session to count
+it as the other kind if it's wrong.
+
+Time leaves out gaps of over 5 minutes with nothing happening (AFK). Net is
+the loot at what it was worth as it dropped (its AH price, or a vendor's if it
+has none), plus gold looted and from quests, less consumables used (at what
+they'd have sold for), repairs, flights and trades with players. A run's
+details also say what its loot has sold for so far: gear valued at its lowest
+AH listing may never sell for that.
+
+**Consumables** (potions, elixirs, flasks, food, bandages, scrolls) count as
+used when one leaves your bags without being sold, mailed, traded, listed,
+banked or crafted with. The game doesn't show addons the button you press, so
+destroying one counts as using it.
 
 The game doesn't say why gold changed, so each change is put down to the best
 evidence around it: a trade the ledger just recorded for that amount, a quest
@@ -126,7 +157,7 @@ pick a row to dig in. `/pf ledger [days]` gives a summary in chat.
 
 Recipes learned from a recipe item bought before Profiteer was recording have
 no learning cost. Items traded or mailed to other players, and items used up
-other ways (destroyed, quest turn-ins), stay in their batches; the gold side
+in quests, stay in their batches; the gold side
 of trades, mail and AH deposits shows in Gold by source. Items you owned before Profiteer was
 recording are costed at the AH price when used, and marked as estimated.
 
@@ -136,8 +167,8 @@ The **Graph** tab plots a value per day: **Profit per day** (cash profit from
 sales), **Profit, running total** (everything you've made so far), **Gold in
 and out per day** (every source: trades, quests, loot, repairs...), **Gold on
 characters** or **Profit after costs**: the profit from sales less player
-trades (net), flights, repairs, training, what quests took and AH deposits that
-weren't returned. Purchases aren't taken off: a sale's profit already allows for
+trades (net), flights, repairs, training, what quests took, consumables used (at
+what they cost you) and AH deposits that weren't returned. Purchases aren't taken off: a sale's profit already allows for
 what its item cost. Deposits count from the day after this was added. Pick 7, 30 or 90 days or all time. Bars are green for gains, red
 for losses, gold for amounts held; hover one for its day. The details panel
 gives the total, the average a day, and the best and worst days (or for a
@@ -302,6 +333,7 @@ with any SQLite tool (DB Browser for SQLite, `sqlite3`, Python...).
 | `events` | Every transaction: when, who, what, how many, gold in or out, cost, and both profits on sales. |
 | `event_sources`, `event_recipes` | Where a sale's or craft's items came from, and the recipes that made them. |
 | `prices` | Daily AH prices per auction house: low, high, quantity listed. |
+| `sessions`, `session_money`, `event_sessions` | Dungeon runs, raids and questing and farming sessions: time, gold by source, and which sales sold their loot. Loot and consumables used carry `events.session`. |
 | `money`, `gold` | Gold gained and spent per source per day; gold on all characters per day. |
 | `characters`, `known_recipes`, `lots`, `vendor_prices`, `recipe_status` | What's true now. |
 | `recipes`, `reagents`, `items`, `professions` | The game's data. |
@@ -321,8 +353,8 @@ ones above it.
 | `Data/`  | The generated recipe and item data (`tools/recipes.py`), and `Patches.lua`, the scheduled patches, kept by hand. |
 | `Core/`  | `Events`: the event bus every module wires itself to (an error in one listener doesn't stop the rest). `Batches`: runs long jobs over thousands of items a slice per frame, in a shared time budget, so the game doesn't stall. `Store`: the saved variables and their upgrades. `Format`: money, durations, colours. `Glossary`: what each column and figure means, for hover tooltips. |
 | `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content), `Timing` (sell-timing patterns), `Flips` (is it a deal). |
-| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `MarketTiming` (when to sell), `Flipping` (deals on the AH), `Advice` (the best use of an item). |
-| `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger), `Graph` (Graph), `FlipList` (Flips). |
+| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `Sessions` (dungeon runs and time in the world), `Consumables` (what you use up), `MarketTiming` (when to sell), `Flipping` (deals on the AH), `Advice` (the best use of an item). |
+| `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger), `SessionView` (its runs and sessions), `Graph` (Graph), `FlipList` (Flips). |
 | `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Chart` (the bar chart), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `ProfessionTags` (profit in the profession window), `Options` (the page in the game's settings), `KeyBinding` (Ctrl+P), `Commands` (`/pf`). |
 
 Modules announce changes on the bus (`PROFITEER_PRICES_UPDATED`,

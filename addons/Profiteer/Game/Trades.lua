@@ -236,20 +236,42 @@ end
 
 local lootPattern = Trades.Pattern
 
-function Trades.OnLoot(text)
-	if type(text) ~= "string" or secret(text) then return nil end
+-- A quest's reward comes as "You receive item", which buying and mail do too:
+-- counted only just after handing a quest in.
+local REWARD_WINDOW = 3
+local rewardUntil = 0
+
+local function matchLoot(text, multipleFormat, singleFormat)
+	local multiple = lootPattern(multipleFormat)
 	local link, n
-	local multiple = lootPattern(LOOT_ITEM_SELF_MULTIPLE)
 	if multiple then link, n = text:match(multiple) end
 	if not link then
-		local single = lootPattern(LOOT_ITEM_SELF)
-		link = single and text:match(single)
-		n = 1
+		local single = lootPattern(singleFormat)
+		link, n = single and text:match(single), 1
+	end
+	return link, n
+end
+
+function Trades.OnLoot(text)
+	if type(text) ~= "string" or secret(text) then return nil end
+	local reward = false
+	local link, n = matchLoot(text, LOOT_ITEM_SELF_MULTIPLE, LOOT_ITEM_SELF)
+	if not link and GetTime() < rewardUntil then
+		link, n = matchLoot(text, LOOT_ITEM_PUSHED_SELF_MULTIPLE, LOOT_ITEM_PUSHED_SELF)
+		reward = link ~= nil
 	end
 	local item = itemFromLink(link)
 	if not item then return nil end
 	Trades.LearnName(item, link:match("%[(.-)%]"))
-	return recorded(Ledger.Farm(context(), item, tonumber(n) or 1))
+	local ctx = context()
+	local session = ns.Sessions.For(reward and "quest" or "loot")
+	ctx.session = session and session.id
+	return recorded(Ledger.Farm(ctx, item, tonumber(n) or 1))
+end
+
+local function rewardsNow() rewardUntil = GetTime() + REWARD_WINDOW end
+for _, event in ipairs({ "QUEST_COMPLETE", "QUEST_TURNED_IN", "QUEST_FINISHED" }) do
+	ns.Events.On(event, rewardsNow)
 end
 
 ---------------------------------------------------------------------------

@@ -14,7 +14,7 @@ ns.Events = Events
 -- Events the addon raises itself.
 Events.PRICES_UPDATED = "PROFITEER_PRICES_UPDATED"   -- auction prices or seen recipes changed
 Events.LEDGER_UPDATED = "PROFITEER_LEDGER_UPDATED"   -- a trade was recorded
-Events.MONEY_UPDATED = "PROFITEER_MONEY_UPDATED"     -- a change in gold was recorded
+Events.MONEY_UPDATED = "PROFITEER_MONEY_UPDATED"     -- a change in gold was recorded (source, delta)
 Events.DEALS_UPDATED = "PROFITEER_DEALS_UPDATED"     -- the flips on the AH were worked out afresh
 
 local listeners, onLoad = {}, {}

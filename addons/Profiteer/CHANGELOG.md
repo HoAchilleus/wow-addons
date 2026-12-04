@@ -8,6 +8,12 @@ All notable changes to Profiteer. The format follows
 
 ### Added
 
+- Dungeon runs, raids, and questing and farming out in the world, each with
+  its loot, gold, consumables used and time: **Runs & sessions** and **By
+  activity** in the Ledger tab compare their gold per hour.
+- Consumables you use up are recorded, as a cost of the run they were used in
+  and in the "Profit after costs" graph.
+- Items a quest gives you count as farmed.
 - Trades with other players that move gold are listed in the Ledger's
   Transactions, with the player's name.
 - A "Profit after costs" graph: sales profit less player trades, flights,

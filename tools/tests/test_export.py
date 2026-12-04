@@ -211,3 +211,17 @@ def test_keeps_identical_transactions_in_the_same_second(tmp_path):
     stack = {"t": 1796000000, "who": "Crafter-5106", "kind": "buy_ah", "item": 2447, "n": 20, "money": -200}
     assert export.export_events(db, "A", {"events": [stack, dict(stack)]}) == 2
     assert export.export_events(db, "A", {"events": [stack, dict(stack)]}) == 0
+
+
+def test_exports_sessions_and_where_sold_loot_came_from(tmp_path):
+    db = sqlite3.connect(tmp_path / "x.sqlite")
+    db.executescript(export.SCHEMA)
+    export.add_columns(db)
+    sale = {"t": 1796000000, "who": "C", "kind": "sell_ah", "item": 2589, "n": 2, "money": 900, "sessions": {3: 2}}
+    export.export_events(db, "A", {"events": [sale]})
+    session = {"id": 3, "who": "C", "kind": "dungeon", "place": "Wailing Caverns", "start": 1796000000,
+               "last": 1796001800, "active": 1500, "quests": 0, "money": {"loot": 500}}
+    export.export_current(db, "A", {"sessions": [session]})
+    assert db.execute("SELECT session, n FROM event_sessions").fetchall() == [(3, 2)]
+    assert db.execute("SELECT kind, place, active FROM sessions").fetchall() == [("dungeon", "Wailing Caverns", 1500)]
+    assert db.execute("SELECT source, copper FROM session_money").fetchall() == [("loot", 500)]

@@ -19,6 +19,8 @@ LedgerView.VIEWS = {
 	{ key = "items", text = "By item" },
 	{ key = "recipes", text = "By recipe" },
 	{ key = "gold", text = "Gold by source" },
+	{ key = "sessions", text = "Runs & sessions" },
+	{ key = "activities", text = "By activity" },
 }
 
 -- Which items to show: materials and crafted goods (the ones in the recipe
@@ -33,7 +35,7 @@ LedgerView.ITEMS = {
 LedgerView.KIND_TEXT = {
 	buy_ah = "Bought on AH", buy_vendor = "Bought at vendor", farm = "Farmed", craft = "Crafted",
 	sell_ah = "Sold on AH", sell_vendor = "Sold to vendor", expired = "Expired", cancelled = "Cancelled",
-	learn = "Learned recipe", trade = "Player trade",
+	learn = "Learned recipe", trade = "Player trade", use = "Used",
 }
 
 local function isSale(e) return e.kind == "sell_ah" or e.kind == "sell_vendor" end
@@ -140,7 +142,7 @@ function LedgerView.Items(opts)
 				row.farmed = row.farmed + e.n
 			elseif e.kind == "craft" then
 				row.crafted = row.crafted + e.n
-			else
+			elseif e.kind == "expired" or e.kind == "cancelled" then
 				row.returned = row.returned + e.n
 			end
 		end
@@ -363,6 +365,8 @@ local function eventDetails(row)
 		sheet:Row("Reagents", money(e.cash), { note = "worth " .. money(e.value) })
 	elseif e.kind == "farm" then
 		sheet:Row("Worth", money(e.value), { note = "that day" })
+	elseif e.kind == "use" then
+		sheet:Row("Cost", money(e.cash), { note = "could have sold for " .. money(e.value) })
 	end
 	if row.cashProfit then
 		sheet:Header("Profit")
@@ -398,6 +402,8 @@ end
 -- The details panel for a picked row, as a Sheet. `opts` is the view's
 -- filters (for the period).
 function LedgerView.Details(row, opts)
+	if row.session then return ns.SessionView.Details(row) end
+	if row.activity then return ns.SessionView.ActivityDetails(row, opts) end
 	if row.source then return goldDetails(row, opts) end
 	if row.spell then return recipeDetails(row) end
 	if row.event then return eventDetails(row) end
