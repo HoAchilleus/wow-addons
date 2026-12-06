@@ -272,12 +272,11 @@ describe("Profiteer sell timing", function()
 			assert.are.equal("", ns.Browser._Parts().patchNote:GetText())
 		end)
 
-		it("says prices are settling just after one", function()
+		it("just after one, gives the usual line and no note", function()
 			history(HERB, 35, function() return 2000 end)
 			ns.Data.Patches = { { date = os.date("%Y-%m-%d", NOW - 2 * 86400), name = "Raid release" } }
-			assert.are.same({ kind = "patch", text = "prices settling after Raid release (2 days ago)" },
-				ns.MarketTiming.Line(HERB))
-			assert.are.equal("Prices settling after Raid release (2 days ago)", ns.MarketTiming.PatchNote())
+			assert.are_not.equal("patch", ns.MarketTiming.Line(HERB).kind)
+			assert.is_nil(ns.MarketTiming.PatchNote())
 		end)
 
 		it("doesn't learn from scans near a patch", function()

@@ -279,9 +279,9 @@ option is a vendor, which pays the same whenever.
   noise. Until an item has its own, it borrows its kind's (all herbs, all
   potions...); items with fewer than 3 listed are too jumpy to learn from.
 - **Your sales**: once you've sold an item 5 times, the day you sell it most.
-- **Patches**: the days around one are left out of the patterns, the line
-  says when prices are still settling after one (a week), and the profit
-  browser's title shows one coming up (two weeks ahead). Scheduled patches are listed by hand in
+- **Patches**: the days around one (3 before, a week after) are left out of
+  the patterns, and the profit browser's title shows one coming up (two weeks
+  ahead). Scheduled patches are listed by hand in
   `Data/Patches.lua`; a new game build is noticed by itself.
 
 To learn all this, the price history now covers everything Auctionator scans,

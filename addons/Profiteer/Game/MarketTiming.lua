@@ -9,8 +9,8 @@
 --                 in for an item without enough data of its own
 --   your sales    the weekday you most often sell an item on, as a note
 --   patches       scheduled ones (Data/Patches.lua) and new game builds: the
---                 days around them are left out of the patterns, and the line
---                 warns before one and while prices settle after
+--                 days around them are left out of the patterns, and the
+--                 browser warns before one
 --
 -- ProfiteerDB.realms[auction house].timing = { [item] = slots text }
 -- ProfiteerDB.builds = { [day] = "version.build" }
@@ -23,7 +23,7 @@ ns.MarketTiming = MarketTiming
 
 MarketTiming.NORMAL_SPAN = 7       -- days the normal price is taken over
 MarketTiming.BEFORE_PATCH = 3      -- days before a patch left out of the patterns
-MarketTiming.AFTER_PATCH = 7       -- days after a patch left out, and "settling"
+MarketTiming.AFTER_PATCH = 7       -- days after a patch left out of the patterns
 MarketTiming.WARN_BEFORE = 14      -- days ahead a patch is mentioned
 MarketTiming.MIN_OWN_SALES = 5     -- sales of an item before "you sell most on..."
 MarketTiming.LOOKBACK = 120        -- days of history weekday patterns learn from
@@ -244,7 +244,7 @@ end
 ---------------------------------------------------------------------------
 
 -- One line on whether now is a good time to sell an item on the AH:
--- { kind = "good" | "wait" | "poor" | "average" | "learning" | "patch", text }
+-- { kind = "good" | "wait" | "poor" | "average" | "learning", text }
 -- or nil when it has no AH price.
 function MarketTiming.Line(item)
 	local price = AuctionatorSource.Price(item)
@@ -256,31 +256,21 @@ function MarketTiming.Line(item)
 	local yourDay = MarketTiming.YourBestDay(item)
 	if yourDay then notes[#notes + 1] = "you sell most on " .. Timing.DAY_NAMES[yourDay] end
 	local line
-	for _, patch in ipairs(MarketTiming.Patches()) do
-		local daysTo = patch.day - today
-		if daysTo >= -MarketTiming.AFTER_PATCH and daysTo < 0 then
-			line = { kind = "patch", text = string.format("prices settling after %s (%d days ago)", patch.name, -daysTo) }
-		end
-	end
-
-	if not line then
-		local p = MarketTiming.Patterns(item)
-		local known = Timing.Best(p)
-		if not known and p.thin then
-			line = { kind = "learning", text = "too few listed to see a pattern" }
-		elseif not known and p.days < Timing.MIN_DAYS then
-			line = { kind = "learning", text = string.format("learning (%d of %d days)", p.days, Timing.MIN_DAYS) }
-		else
-			line = Timing.Verdict(p, price / normal, Timing.Slot(date("*t", time())))
-		end
+	local p = MarketTiming.Patterns(item)
+	local known = Timing.Best(p)
+	if not known and p.thin then
+		line = { kind = "learning", text = "too few listed to see a pattern" }
+	elseif not known and p.days < Timing.MIN_DAYS then
+		line = { kind = "learning", text = string.format("learning (%d of %d days)", p.days, Timing.MIN_DAYS) }
+	else
+		line = Timing.Verdict(p, price / normal, Timing.Slot(date("*t", time())))
 	end
 	if #notes > 0 then line.text = line.text .. " · " .. table.concat(notes, " · ") end
 	return line
 end
 
--- A note on a patch near today, for the browser window: one coming within
--- two weeks ("Raid release in 8 days (9 Dec)"), or prices settling after one
--- in the past week. Nil when there's none.
+-- A note on a patch coming within two weeks, for the browser window ("Raid
+-- release in 8 days (9 Dec)"). Nil when there's none.
 function MarketTiming.PatchNote()
 	local today = Store.Today()
 	for _, patch in ipairs(MarketTiming.Patches()) do
@@ -288,9 +278,6 @@ function MarketTiming.PatchNote()
 		if daysTo >= 0 and daysTo <= MarketTiming.WARN_BEFORE then
 			local when = daysTo == 0 and "today" or daysTo == 1 and "tomorrow" or ("in " .. daysTo .. " days")
 			return string.format("%s %s (%s)", patch.name, when, date("%d %b", Store.DayStart(patch.day) + 43200))
-		elseif daysTo < 0 and daysTo >= -MarketTiming.AFTER_PATCH then
-			return string.format("Prices settling after %s (%d day%s ago)", patch.name, -daysTo,
-				daysTo == -1 and "" or "s")
 		end
 	end
 	return nil

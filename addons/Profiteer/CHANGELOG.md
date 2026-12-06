@@ -29,6 +29,8 @@ All notable changes to Profiteer. The format follows
 
 ### Changed
 
+- After a patch, the tooltip gives the usual line (how the price compares with
+  normal) instead of "prices settling", and the browser no longer says so.
 - The tooltip's advice stands out: a gap above it, and a headline with an icon
   and a colour for selling on the AH, vendoring or crafting.
 - A Profiteer page in the game's settings (Options > AddOns, or `/pf settings`):
