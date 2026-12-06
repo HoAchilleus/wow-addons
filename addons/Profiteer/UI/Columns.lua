@@ -42,13 +42,13 @@ Columns.VIEWS = {
 	},
 	sessions = {
 		column("t", "When", 88, "LEFT"), column("what", "What", 75, "LEFT"), column("name", "Where", 175, "LEFT"),
-		column("duration", "Time", 60), column("net", "Net", 80), column("perHour", "Per hour", 80),
-		column("who", "Who", 70, "LEFT", 8),
+		column("duration", "Time", 60), column("net", "Net", 95, nil, 12), column("perHour", "Per hour", 100, nil, 16),
+		column("who", "Who", 70, "LEFT", 12),
 	},
 	activities = {
 		column("name", "Where", 190, "LEFT"), column("what", "What", 80, "LEFT"), column("runs", "Runs", 45),
-		column("duration", "Avg time", 70), column("net", "Avg net", 80), column("perHour", "Per hour", 80),
-		column("total", "Total", 85),
+		column("duration", "Avg time", 70), column("net", "Avg net", 95, nil, 12),
+		column("perHour", "Per hour", 100, nil, 16), column("total", "Total", 100, nil, 16),
 	},
 	gold = {
 		column("name", "Source", 200, "LEFT"), column("gained", "Gained", 100), column("spent", "Spent", 100),
