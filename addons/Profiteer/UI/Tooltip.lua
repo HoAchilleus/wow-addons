@@ -27,7 +27,7 @@ local WHITE = { 1, 1, 1 }
 local GREEN = { 0.2, 0.87, 0.2 }
 local RED = { 0.93, 0.27, 0.27 }
 -- The sell-timing line's colour by verdict.
-local TIMING_COLORS = { good = GREEN, wait = GOLD, poor = RED, average = GREY, learning = GREY, patch = GOLD }
+local TIMING_COLORS = { good = GREEN, wait = GOLD, poor = RED, average = GREY, learning = GREY }
 
 local function enabled()
 	return Store.DB() ~= nil and Store.Setting("tooltip")
