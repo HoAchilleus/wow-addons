@@ -163,10 +163,15 @@ function Trades.OnCollect(index, taking, slot)
 end
 
 -- Gold sent to another of your characters, postage and all: your gold, moved.
+-- Without the amount (sent from the Send button, before it's set), any gold
+-- going out at the mailbox just then.
 function Trades.OnSendMail(recipient)
+	if secret(recipient) or not Store.IsOwnCharacter(recipient) then return end
 	local money = GetSendMailMoney and GetSendMailMoney() or 0
-	if money > 0 and not secret(recipient) and Store.IsOwnCharacter(recipient) then
+	if money > 0 then
 		ns.Money.Evidence(ns.Money.ALTS, -(money + (GetSendMailPrice and GetSendMailPrice() or 0)))
+	else
+		ns.Money.Evidence(ns.Money.ALTS)
 	end
 end
 
@@ -376,6 +381,15 @@ end
 
 local Events = ns.Events
 Events.OnLoad(Trades.Init)
+-- The mail window's Send button, in case its sending doesn't go through the
+-- SendMail wrapped above.
+Events.On("PLAYER_LOGIN", function()
+	if SendMailMailButton and SendMailMailButton.HookScript and SendMailNameEditBox then
+		SendMailMailButton:HookScript("PreClick", function()
+			Trades.OnSendMail(SendMailNameEditBox:GetText())
+		end)
+	end
+end)
 Events.On("PLAYER_LOGIN", function() Trades.RecordGold() end)
 Events.On("PLAYER_MONEY", function() Trades.RecordGold() end)
 Events.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell) Trades.OnSpellcast(unit, spell) end)

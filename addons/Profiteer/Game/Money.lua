@@ -77,9 +77,21 @@ function Money.Classify(delta, t, windows)
 			if near(e) and e.amount == nil and (e.source == "quest" or e.source == "loot") then return e.source end
 		end
 	end
+	-- Gold sent to one of your characters (its amount wasn't readable).
+	if delta < 0 and windows.mail then
+		for i, e in ipairs(evidence) do
+			if near(e) and e.amount == nil and e.source == Money.ALTS then
+				table.remove(evidence, i)
+				return Money.ALTS
+			end
+		end
+	end
 	-- 3. The window open at the time.
 	local gained = delta > 0
 	if windows.trade then return "trade" end
+	-- Paying a trainer or a flight master is that, whatever else seems open.
+	if windows.taxi and not gained then return "travel" end
+	if windows.trainer and not gained then return "training" end
 	if windows.merchant then
 		-- Purchases and sales come as recorded trades above; gold going out
 		-- at a merchant otherwise is a repair.
@@ -95,8 +107,6 @@ function Money.Classify(delta, t, windows)
 	-- Gold sent or received by mail (and postage), other than between your
 	-- own characters.
 	if windows.mail then return "mail" end
-	if windows.taxi and not gained then return "travel" end
-	if windows.trainer and not gained then return "training" end
 	if windows.loot and gained then return "loot" end
 	if windows.quest then return "quest" end
 	-- Gold a quest took as it was handed in.
@@ -104,6 +114,25 @@ function Money.Classify(delta, t, windows)
 		if near(e) and e.source == "quest" then return "quest" end
 	end
 	return "other"
+end
+
+-- The last gold changes, newest last, for `/pf goldlog`: what each was put
+-- down to and why. ProfiteerDB.goldLog = { { t, who, delta, source, windows,
+-- evidence }, ... }
+Money.LOG_SIZE = 200
+
+function Money.Log(delta, source, windows)
+	local shown, seen = {}, {}
+	for name in pairs(windows) do shown[#shown + 1] = name end
+	for _, e in ipairs(evidence) do
+		seen[#seen + 1] = e.source .. (e.amount and ("=" .. e.amount) or "")
+	end
+	table.sort(shown)
+	local log = ProfiteerDB.goldLog or {}
+	ProfiteerDB.goldLog = log
+	log[#log + 1] = { t = time(), who = Store.CharacterKey(), delta = delta, source = source,
+		windows = table.concat(shown, ","), evidence = table.concat(seen, ",") }
+	while #log > Money.LOG_SIZE do table.remove(log, 1) end
 end
 
 -- Adds a change to the day's totals.
@@ -137,6 +166,7 @@ end
 -- players count net, the others what you spent.
 Money.COSTS = { "trade", "travel", "repair", "training", "quest", "ah_deposit", "consumables" }
 TEXT.consumables = "Consumables used"
+TEXT.alts = "Your characters (left out)"
 
 -- Running costs: { [day] = { [source] = copper } }. Deposits count less those
 -- returned as auctions sold, from the day both started being recorded.
@@ -187,29 +217,57 @@ local function onMoney()
 	for name, isOpen in pairs(open) do windows[name] = isOpen end
 	C_Timer.After(Money.SETTLE, function()
 		local source = Money.Classify(delta, t, windows)
+		Money.Log(delta, source, windows)
 		if source ~= Money.ALTS then Money.Add(day, source, delta) end
 		Events.Fire(Events.MONEY_UPDATED, source, delta)
 	end)
 end
 
--- Windows, opened and closed.
+-- Windows, opened and closed: { opened, closed, frame }. Only one of those
+-- with an NPC (`npc`) is open at a time, so opening one closes the rest; a
+-- window also closes when its frame hides, in case the game doesn't say.
 local WINDOWS = {
-	merchant = { "MERCHANT_SHOW", "MERCHANT_CLOSED" },
-	auction = { "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" },
-	mail = { "MAIL_SHOW", "MAIL_CLOSED" },
-	taxi = { "TAXIMAP_OPENED", "TAXIMAP_CLOSED" },
-	trade = { "TRADE_SHOW", "TRADE_CLOSED" },
-	trainer = { "TRAINER_SHOW", "TRAINER_CLOSED" },
+	merchant = { "MERCHANT_SHOW", "MERCHANT_CLOSED", "MerchantFrame", npc = true },
+	auction = { "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", npc = true },
+	mail = { "MAIL_SHOW", "MAIL_CLOSED", "MailFrame", npc = true },
+	taxi = { "TAXIMAP_OPENED", "TAXIMAP_CLOSED", "TaxiFrame", npc = true },
+	trade = { "TRADE_SHOW", "TRADE_CLOSED", "TradeFrame" },
+	trainer = { "TRAINER_SHOW", "TRAINER_CLOSED", npc = true },
 	loot = { "LOOT_OPENED", "LOOT_CLOSED" },
 	quest = { "QUEST_COMPLETE", "QUEST_FINISHED" },
 }
-for name, pair in pairs(WINDOWS) do
-	Events.On(pair[1], function() open[name] = true end)
-	Events.On(pair[2], function()
-		-- Gold from the last moment in the window arrives just after it closes.
-		C_Timer.After(Money.SETTLE * 2, function() open[name] = nil end)
+local closing = {}   -- [name] = a count, so a later opening isn't undone
+local function close(name)
+	closing[name] = (closing[name] or 0) + 1
+	local mine = closing[name]
+	-- Gold from the last moment in the window arrives just after it closes.
+	C_Timer.After(Money.SETTLE * 2, function()
+		if closing[name] == mine then open[name] = nil end
 	end)
 end
+for name, window in pairs(WINDOWS) do
+	Events.On(window[1], function()
+		closing[name] = (closing[name] or 0) + 1
+		open[name] = true
+		if window.npc then
+			for other, otherWindow in pairs(WINDOWS) do
+				if other ~= name and otherWindow.npc and open[other] then open[other], closing[other] = nil, nil end
+			end
+		end
+	end)
+	Events.On(window[2], function() close(name) end)
+end
+Events.On("PLAYER_LOGIN", function()
+	for name, window in pairs(WINDOWS) do
+		local frame = window[3] and _G[window[3]]
+		if frame and frame.HookScript then
+			frame:HookScript("OnHide", function()
+				if open[name] then close(name) end
+			end)
+		end
+	end
+end)
+Money._close = close
 
 -- Evidence: trades the ledger records as gold changes hands (not AH
 -- purchases, whose gold left when you bought, before the mail came).

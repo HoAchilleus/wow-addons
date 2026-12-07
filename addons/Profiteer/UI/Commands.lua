@@ -215,6 +215,20 @@ function Commands.minah(args)
 	end
 end
 
+-- /pf goldlog [n]: the last gold changes, and what each was put down to.
+function Commands.goldlog(args)
+	local log = ProfiteerDB.goldLog or {}
+	local n = math.min(tonumber(args) or 15, #log)
+	if n == 0 then return say("No gold changes recorded yet.") end
+	say(string.format("The last %d gold changes:", n))
+	for i = #log - n + 1, #log do
+		local e = log[i]
+		local why = e.windows ~= "" and (" [" .. e.windows .. "]") or ""
+		say(string.format("%s %s %s %s%s", date("%d %b %H:%M", e.t), (e.who:gsub("%-.*", "")),
+			Format.Money(e.delta), ns.Money.SourceText(e.source), why))
+	end
+end
+
 -- /pf settings: Profiteer's page in the game's settings.
 function Commands.settings()
 	if not ns.Options.Open() then say("The game's settings window isn't available.") end
@@ -238,6 +252,7 @@ function Commands.help()
 	say("/pf vendor - turn the icon on what to sell, with a vendor open, off or on")
 	say("/pf ahmark - the same for what to sell on the AH, while you're there")
 	say("/pf minah [amount] - the lowest AH price worth listing at (e.g. 10s; 0 for off)")
+	say("/pf goldlog [n] - the last gold changes, and where each was put")
 	say("/pf settings - Profiteer's settings (also in Options > AddOns)")
 end
 

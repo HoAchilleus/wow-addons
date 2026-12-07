@@ -149,8 +149,11 @@ destroying one counts as using it.
 The game doesn't say why gold changed, so each change is put down to the best
 evidence around it: a trade the ledger just recorded for that amount, a quest
 just handed in or coin just looted, or else the window open at the time (at a
-merchant, gold going out that isn't a purchase is a repair). What none of
-these explain is Other.
+merchant, gold going out that isn't a purchase is a repair). Fees at a
+trainer or flight master count as training or flights whatever else seems open,
+and opening one NPC's window closes the last. What none of these explain is
+Other. `/pf goldlog [n]` lists the last gold changes, each with where it was put
+and the windows open then.
 
 **Items** narrows to materials and crafted goods (the recipe data's items) or
 the rest of your loot, and **Sold only** to sales. With nothing picked, the

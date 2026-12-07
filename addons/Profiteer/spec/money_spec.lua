@@ -129,6 +129,55 @@ describe("Profiteer money", function()
 		assert.is_false(ns.Store.IsOwnCharacter("Stranger"))
 	end)
 
+	it("leaves out gold sent from the Send button to your own character", function()
+		ProfiteerDB.characters["Alt-5106"] = {}
+		_G.GetSendMailMoney = function() return 0 end   -- not set yet as the button's pressed
+		wow.track("GetSendMailMoney")
+		wow.fire("MAIL_SHOW")
+		ns.Trades.OnSendMail("Alt")
+		goldBecomes(5000)
+		settle()
+		assert.is_nil(totals().mail)
+	end)
+
+	it("puts a trainer's or flight master's fee down to them, whatever else seems open", function()
+		assert.are.equal("training", ns.Money.Classify(-90000, clock, { mail = true, trainer = true }))
+		assert.are.equal("travel", ns.Money.Classify(-500, clock, { mail = true, taxi = true }))
+	end)
+
+	it("closes the mailbox when another NPC's window opens, or its frame hides", function()
+		wow.fire("MAIL_SHOW")
+		wow.fire("MERCHANT_SHOW")                      -- the game never said the mailbox closed
+		wow.fire("MERCHANT_CLOSED")
+		wow.runTimers()
+		goldBecomes(9000)
+		settle()
+		assert.are.same({ 0, 1000 }, totals().other)
+
+		_G.MailFrame = CreateFrame("Frame")
+		wow.track("MailFrame")
+		wow.fire("PLAYER_LOGIN")
+		wow.runTimers()
+		MailFrame:Show()
+		wow.fire("MAIL_SHOW")
+		MailFrame:Hide()
+		wow.runTimers()
+		goldBecomes(8000)
+		settle()
+		assert.are.same({ 0, 2000 }, totals().other)
+	end)
+
+	it("logs each change, and where it went, for /pf goldlog", function()
+		wow.fire("TRAINER_SHOW")
+		goldBecomes(1000)
+		settle()
+		local entry = ProfiteerDB.goldLog[#ProfiteerDB.goldLog]
+		assert.are.same({ -9000, "training", "trainer" }, { entry.delta, entry.source, entry.windows })
+		wow.printed = {}
+		SlashCmdList.PROFITEER("goldlog")
+		assert.matches("Crafter %-90s Training %[trainer%]", ns.Format.Plain(wow.printed[2]))
+	end)
+
 	it("knows flights, trades and training by their windows", function()
 		wow.fire("TAXIMAP_OPENED")
 		goldBecomes(9950)
