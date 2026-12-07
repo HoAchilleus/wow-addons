@@ -8,6 +8,8 @@ All notable changes to Profiteer. The format follows
 
 ### Added
 
+- Selling a spare copy of a recipe you already know counts toward paying that
+  recipe back in **By recipe**, and in `v_recipe_payback` in the export.
 - Dungeon runs, raids, and questing and farming out in the world, each with
   its loot, gold, consumables used and time: **Runs & sessions** and **By
   activity** in the Ledger tab compare their gold per hour.

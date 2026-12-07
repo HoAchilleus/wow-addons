@@ -374,6 +374,29 @@ describe("Profiteer browser", function()
 			assert.matches("\nPaid: 0c %(dropped%)\n", text)
 		end)
 
+		it("counts a spare recipe sold after learning it toward paying it back", function()
+			local FORMULA = 20758   -- teaches Minor Wizard Oil
+			local ctx = { t = NOW - 30, who = "Crafter-5106", market = function(item) return AH[item] end }
+			ns.Ledger.Buy(ctx, "buy_ah", FORMULA, 1, 6000)
+			ns.Ledger.LearnFromItem(ctx, ns.Recipes.Get(WIZARD_OIL), FORMULA)
+			ns.Ledger.Farm(ctx, FORMULA, 1)                      -- another one drops
+			ns.Ledger.Sell(ctx, "sell_ah", FORMULA, 1, 4500)
+			parts.buttons.view:_MenuItems()[3].choose()
+			assert.are.equal("1 recipes", parts.footer:GetText())
+			assert.matches("%-15s", cell(1, 9))                  -- paid 60s, sold the spare for 45s
+			parts.rows[1]:_Click()
+			assert.matches("\nSpare recipes sold: 45s %(1 sold%)\n", parts.details:Text())
+		end)
+
+		it("leaves recipe items sold before learning out of the recipe", function()
+			local FORMULA = 20758
+			local ctx = { t = NOW - 30, who = "Crafter-5106", market = function(item) return AH[item] end }
+			ns.Ledger.Farm(ctx, FORMULA, 1)
+			ns.Ledger.Sell(ctx, "sell_ah", FORMULA, 1, 4500)
+			parts.buttons.view:_MenuItems()[3].choose()
+			assert.are.equal("0 recipes", parts.footer:GetText())
+		end)
+
 		it("shows gold by source, and every source's net in the summary", function()
 			local today = ns.Store.Today()
 			ns.Money.Add(today, "quest", 5000)

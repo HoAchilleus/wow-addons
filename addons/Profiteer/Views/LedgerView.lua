@@ -159,10 +159,23 @@ end
 --              for the recipe item, or for one that dropped, what it would
 --              have sold for on the AH as you learned it
 --   learnCash  the gold actually spent on it (a drop: nothing)
---   net        cash profit - learn: above zero, learning it beat selling it.
+--   recipeSold, recipeProfit
+--              spare recipe items sold once you knew the recipe (another
+--              drop, say), and their profit: they win back what learning cost
+--   net        cash profit + recipe profit - learn: above zero, learning it
+--              beat selling it.
 function LedgerView.Recipes(opts)
 	local since = LedgerView.Since(opts.period or "7")
 	local bySpell, rows = {}, {}
+	-- Recipes you learned at any time, so a spare's sale counts even when the
+	-- learning was before the period.
+	local learned = {}
+	for _, e in ipairs(Ledger.DB().events) do
+		if e.kind == "learn" and e.spell then learned[e.spell] = true end
+	end
+	local function known(spell)
+		return learned[spell] or (ns.Seen ~= nil and ns.Seen.KnownByAnyone(spell))
+	end
 	local function row(spell)
 		local r = bySpell[spell]
 		if not r then
@@ -171,7 +184,8 @@ function LedgerView.Recipes(opts)
 			local name, quality = LedgerView.ItemName(recipe.item)
 			r = { spell = spell, recipe = recipe, name = name, quality = quality,
 				profession = Recipes.ProfessionName(recipe.profession) or "?",
-				crafts = 0, made = 0, sold = 0, revenue = 0, cashProfit = 0, craftProfit = 0 }
+				crafts = 0, made = 0, sold = 0, revenue = 0, cashProfit = 0, craftProfit = 0,
+				recipeSold = 0, recipeProfit = 0 }
 			bySpell[spell] = r
 		end
 		return r
@@ -188,6 +202,14 @@ function LedgerView.Recipes(opts)
 			elseif e.kind == "craft" and e.spell then
 				local r = row(e.spell)
 				if r then r.crafts, r.made = r.crafts + 1, r.made + e.n end
+			elseif isSale(e) and not e.spells and Recipes.ByRecipeItem(e.item) then
+				-- A spare recipe item sold: pays back the recipe if you know it.
+				local spell = Recipes.ByRecipeItem(e.item).spell
+				local r = known(spell) and row(spell)
+				if r then
+					r.recipeSold = r.recipeSold + e.n
+					r.recipeProfit = r.recipeProfit + e.money - (e.cash or 0)
+				end
 			elseif isSale(e) and e.spells then
 				for spell, part in pairs(e.spells) do
 					local r = row(spell)
@@ -203,7 +225,7 @@ function LedgerView.Recipes(opts)
 		end
 	end
 	for _, r in pairs(bySpell) do
-		r.net = r.cashProfit - (r.learn or 0)
+		r.net = r.cashProfit + r.recipeProfit - (r.learn or 0)
 		if matches(r.name, opts.search) and (not opts.soldOnly or r.sold > 0) then rows[#rows + 1] = r end
 	end
 	return rows
@@ -311,6 +333,10 @@ local function recipeDetails(row)
 			sheet:Row("Paid", money(row.learnCash), { note = from[row.learnedFrom] or "recipe item" })
 		else
 			sheet:Row("Learned for", money(row.learn), { note = from[row.learnedFrom] or "recipe item" })
+		end
+		if row.recipeSold > 0 then
+			sheet:Row("Spare recipes sold", money(row.recipeProfit), { tone = "good",
+				note = row.recipeSold .. " sold" })
 		end
 		if row.net < 0 and row.sold > 0 and row.cashProfit > 0 then
 			local sales = math.ceil(-row.net / (row.cashProfit / row.sold))

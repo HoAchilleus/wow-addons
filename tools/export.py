@@ -121,14 +121,20 @@ CREATE VIEW v_recipe_payback AS
         SELECT r.spell, SUM(r.n) AS sold, SUM(e.money * 1.0 * r.n / e.n) AS revenue,
                SUM(e.money * 1.0 * r.n / e.n - r.cash) AS cash_profit,
                SUM(e.money * 1.0 * r.n / e.n - r.value) AS craft_profit
-        FROM event_recipes r JOIN events e ON e.id = r.event_id GROUP BY r.spell)
+        FROM event_recipes r JOIN events e ON e.id = r.event_id GROUP BY r.spell),
+    spares AS (
+        SELECT rc.spell, SUM(e.n) AS spares_sold, SUM(e.money - COALESCE(e.cash, 0)) AS spare_profit
+        FROM recipes rc JOIN events e ON e.item = rc.taught_by AND e.kind IN ('sell_ah', 'sell_vendor')
+        WHERE rc.spell IN (SELECT spell FROM learned) GROUP BY rc.spell)
     SELECT rc.spell, i.name AS recipe, p.name AS profession, l.learn_cost, l.learn_cash,
            c.crafts, c.made, s.sold, s.revenue, s.cash_profit, s.craft_profit,
-           COALESCE(s.cash_profit, 0) - COALESCE(l.learn_cost, 0) AS net
+           sp.spares_sold, sp.spare_profit,
+           COALESCE(s.cash_profit, 0) + COALESCE(sp.spare_profit, 0) - COALESCE(l.learn_cost, 0) AS net
     FROM recipes rc
     LEFT JOIN learned l ON l.spell = rc.spell
     LEFT JOIN crafted c ON c.spell = rc.spell
     LEFT JOIN sold s ON s.spell = rc.spell
+    LEFT JOIN spares sp ON sp.spell = rc.spell
     LEFT JOIN items i ON i.item = rc.item
     LEFT JOIN professions p ON p.id = rc.profession
     WHERE l.spell IS NOT NULL OR c.spell IS NOT NULL OR s.spell IS NOT NULL

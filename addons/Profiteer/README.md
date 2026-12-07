@@ -107,6 +107,8 @@ days, or all time) and a view:
   the learning cost. Above zero, the recipe has paid for itself. For a recipe
   item that dropped, the learning cost is what it would have sold for on the
   AH as you learned it, so Net says whether learning it beat selling it.
+  Spare copies of a recipe you already know (another drop, say) that you sell
+  count toward Net, so buying one and selling the next drop evens out.
 
 - **Gold by source**: every change in your gold, trades or not, gained and
   spent per source: AH sales, purchases and deposits, vendor sales and
