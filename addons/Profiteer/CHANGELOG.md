@@ -51,6 +51,11 @@ All notable changes to Profiteer. The format follows
 
 ### Fixed
 
+- Paying a trainer just after using the mailbox counted as mail: a trainer's
+  or flight master's fee now counts as that, and opening one NPC's window (or
+  its frame hiding) closes the last. Gold sent with the Send button to your
+  own characters is left out too. `/pf goldlog` shows the last gold changes and
+  where each went.
 - Items sold with the merchant's Sell junk button are recorded as sales, and
   buying something back counts as buying it, not as a repair.
 - Gold mailed between your own characters is left out of Gold by source: your
