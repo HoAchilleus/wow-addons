@@ -6,6 +6,13 @@ All notable changes to Profiteer. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Vendor sell prices come from the game itself when it has the item loaded,
+  so a price the server changed after the data was generated (Undeath Engine:
+  2g 50s in the data, 50s in the game) no longer shows wrongly in tooltips,
+  the sell-here badges, profit sums and junk sales.
+
 ### Added
 
 - Selling a spare copy of a recipe you already know counts toward paying that

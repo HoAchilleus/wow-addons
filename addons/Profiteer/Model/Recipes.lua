@@ -116,16 +116,25 @@ function Recipes.ProfessionName(id)
 	return ns.Data and ns.Data.Professions and ns.Data.Professions[id]
 end
 
+-- What a vendor pays for an item according to the game itself, or nil while
+-- the game hasn't loaded the item. The server can change a price after the
+-- data was generated (Undeath Engine: 2g 50s in the data, 50s in the game).
+local function gameSellPrice(id)
+	if not (C_Item and C_Item.GetItemInfo) then return nil end
+	return select(11, C_Item.GetItemInfo(id))
+end
+
 -- Static facts about an item: name, quality, bind type and vendor prices.
 function Recipes.Item(id)
 	local row = ns.Data and ns.Data.Items and ns.Data.Items[id]
 	if not row then return nil end
+	local sell = gameSellPrice(id) or row[4]
 	return {
 		id = id,
 		name = row[1],
 		quality = row[2],
 		bindOnPickup = row[3] == 1,
-		vendorSell = row[4] > 0 and row[4] or nil,
+		vendorSell = sell > 0 and sell or nil,
 		vendorBuy = row[5] or nil,
 	}
 end
