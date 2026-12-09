@@ -14,6 +14,7 @@
 --   money = { [day] = { [source] = { gained, spent } } },   see Game/Money.lua
 --   depositsFrom = day,   the first that AH deposits count as a cost
 --   sessions = { dungeon runs, raids, questing and farming },   see Game/Sessions.lua
+--   keep = { [item] = true },   items you're keeping: no sell badge on them
 -- }
 local _, ns = ...
 
@@ -88,6 +89,7 @@ function Store.Init()
 	sub(db, "recipes")
 	sub(db, "characters")
 	sub(db, "realms")
+	sub(db, "keep")
 	for version = (db.version or Store.VERSION) + 1, Store.VERSION do
 		upgrades[version](db)
 	end
@@ -167,6 +169,27 @@ function Store.IsOwnCharacter(name)
 		if key:match("^[^%-]+"):lower() == name then return true end
 	end
 	return false
+end
+
+-- Items you're keeping (gear you wear, consumables you use...): the bags
+-- show no sell badge on them, wherever you are.
+function Store.IsKept(item)
+	local keep = ProfiteerDB and ProfiteerDB.keep
+	return keep ~= nil and keep[item] == true
+end
+
+-- Keeps an item or stops keeping it; returns whether it's kept now.
+function Store.ToggleKept(item)
+	sub(ProfiteerDB, "keep")[item] = not Store.IsKept(item) or nil
+	return Store.IsKept(item)
+end
+
+-- The items kept, as a list of IDs.
+function Store.Kept()
+	local list = {}
+	for item in pairs(ProfiteerDB.keep or {}) do list[#list + 1] = item end
+	table.sort(list)
+	return list
 end
 
 function Store.Character()

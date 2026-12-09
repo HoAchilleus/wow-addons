@@ -301,6 +301,11 @@ the game's own. `/pf vendor` turns it off.
 At the AH, those whose tooltip says **SELL ON AH** get a light blue badge the
 same way (not soulbound ones). `/pf ahmark` turns it off.
 
+Alt+right-click an item in your bags to keep it: gear you wear, consumables
+you use. It gets no badge anywhere, and its tooltip says it's kept.
+Alt+right-click it again to undo. `/pf keep` lists what you keep, `/pf keep
+<item link>` keeps or un-keeps one, and `/pf keep clear` un-keeps them all.
+
 ### Profession window
 
 Each recipe in the game's profession window shows its profit a craft at the

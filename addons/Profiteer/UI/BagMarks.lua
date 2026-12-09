@@ -1,7 +1,8 @@
 -- Badges at the top right of the items in your bags that the tooltip advises
 -- selling where you are: pink with a vendor open, light blue at the AH. They're
 -- bright, to stand out from the item art. Work on Baganator's bags. /pf vendor
--- and /pf ahmark turn them off.
+-- and /pf ahmark turn them off. Alt+right-click an item to keep it: no badge
+-- on it again (and again to undo); /pf keep lists what's kept.
 --
 -- Baganator's item buttons are reused as bags change: each one is checked
 -- again whenever Baganator fills it in. Advice takes a moment to work out, so
@@ -105,6 +106,7 @@ end
 local function paint(button)
 	local item, bound
 	if enabled() then item, bound = itemOf(button) end
+	if item and Store.IsKept(item) then item = nil end
 	show(button, item and bestWay(item, bound) == here and PLACES[here] or nil)
 end
 
@@ -135,12 +137,36 @@ local function filled(button)
 	end
 end
 
+local function say(msg)
+	print("|cff33cc99Profiteer|r: " .. msg)
+end
+
+-- Keeps an item, or stops keeping it, and says so.
+function BagMarks.ToggleKept(item)
+	local name = ns.LedgerView.ItemName(item)
+	if Store.ToggleKept(item) then
+		say("Keeping " .. name .. ": no sell badge on it. Alt+right-click it again to undo.")
+	else
+		say("Not keeping " .. name .. ": it gets a sell badge again.")
+	end
+	BagMarks.Refresh()
+end
+
+-- Alt+right-click keeps the item (a modified click: the game doesn't use or
+-- sell it).
+local function clicked(button, mouse)
+	if mouse ~= "RightButton" or not (IsAltKeyDown and IsAltKeyDown()) then return end
+	local item = button.BGR and button.BGR.itemID
+	if item then BagMarks.ToggleKept(item) end
+end
+
 local function add(details)
 	local button = details.region
 	if details.regionType ~= "ItemButton" or known[button] or not button.SetItemDetails then return end
 	known[button] = true
 	buttons[#buttons + 1] = button
 	hooksecurefunc(button, "SetItemDetails", filled)
+	button:HookScript("OnClick", clicked)
 end
 
 -- Finds Baganator's item buttons, those it has and those it makes later.

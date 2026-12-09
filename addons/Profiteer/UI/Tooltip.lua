@@ -165,6 +165,9 @@ function Tooltip.Lines(item, count, whole, bound)
 	end
 	local timing = timingLine(options.best, item)
 	if timing then lines[#lines + 1] = timing end
+	if #lines > 0 and Store.IsKept(item) then
+		lines[#lines + 1] = { "  Kept: no sell badge (Alt+right-click to undo)", "", GREY, GREY }
+	end
 	if #lines > 0 and count > 1 and not whole then
 		lines[#lines + 1] = { "  Hold Shift for the stack of " .. count, "", GREY, GREY }
 	end

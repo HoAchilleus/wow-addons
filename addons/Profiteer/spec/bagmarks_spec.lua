@@ -122,6 +122,34 @@ describe("Profiteer bag marks", function()
 		assert.is_true(marked(bound))                     -- this one can only go to a vendor
 	end)
 
+	it("leaves off items you keep, kept with Alt+right-click", function()
+		local vials = ready()
+		local alt = false
+		_G.IsAltKeyDown = function() return alt end
+		wow.fire("MERCHANT_SHOW")
+		settle()
+		assert.is_true(marked(vials))
+		vials:_Click("RightButton"); settle()    -- a plain right-click sells: not ours
+		assert.is_true(marked(vials))
+		alt = true
+		vials:_Click("LeftButton"); settle()
+		assert.is_true(marked(vials))
+		vials:_Click("RightButton"); settle()
+		assert.is_false(marked(vials))
+		assert.is_true(ns.Store.IsKept(VIAL))
+		wow.fire("MERCHANT_CLOSED")
+		wow.fire("MERCHANT_SHOW")
+		settle()
+		assert.is_false(marked(vials))                    -- still kept
+		vials:_Click("RightButton"); settle()    -- again: undone
+		assert.is_true(marked(vials))
+		SlashCmdList.PROFITEER("keep " .. VIAL); settle()
+		assert.is_false(marked(vials))
+		SlashCmdList.PROFITEER("keep clear"); settle()
+		assert.is_true(marked(vials))
+		_G.IsAltKeyDown = nil
+	end)
+
 	it("keeps up as the button's item changes", function()
 		local button = ready()
 		wow.fire("MERCHANT_SHOW")

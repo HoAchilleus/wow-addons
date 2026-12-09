@@ -143,6 +143,12 @@ describe("Profiteer advice", function()
 		_G.ITEM_SOULBOUND = nil
 	end)
 
+	it("says on the tooltip when you're keeping an item", function()
+		ns.Store.ToggleKept(EARTHROOT)
+		tooltipHook(GameTooltip, { id = EARTHROOT })
+		assert.are.equal("  Kept: no sell badge (Alt+right-click to undo) = ", GameTooltip.lines[#GameTooltip.lines])
+	end)
+
 	it("knows a bag item is soulbound from its slot", function()
 		_G.C_Container = { GetContainerItemInfo = function() return { isBound = true } end }
 		GameTooltip.owner = { GetBagID = function() return 0 end, GetID = function() return 1 end }

@@ -215,6 +215,27 @@ function Commands.minah(args)
 	end
 end
 
+-- /pf keep [item | clear]: the items kept (no sell badge), or keep one (a
+-- link or an ID) or stop keeping it, or stop keeping them all.
+function Commands.keep(args)
+	if args == "clear" then
+		for _, item in ipairs(Store.Kept()) do Store.ToggleKept(item) end
+		ns.BagMarks.Refresh()
+		return say("Not keeping anything: every item can get a sell badge again.")
+	end
+	local item = tonumber(args:match("item:(%d+)") or args:match("^%d+$"))
+	if item then return ns.BagMarks.ToggleKept(item) end
+	local kept = Store.Kept()
+	if #kept == 0 then
+		return say("Not keeping anything. Alt+right-click an item in your bags to stop its sell badge showing.")
+	end
+	local names = {}
+	for i, id in ipairs(kept) do names[i] = LedgerView.ItemName(id) end
+	table.sort(names)
+	say("Keeping (no sell badge): " .. table.concat(names, ", "))
+	say("Alt+right-click one, or /pf keep <link>, to undo; /pf keep clear for all.")
+end
+
 -- /pf goldlog [n]: the last gold changes, and what each was put down to.
 function Commands.goldlog(args)
 	local log = ProfiteerDB.goldLog or {}
@@ -251,6 +272,7 @@ function Commands.help()
 	say("/pf tags - turn profit in the profession window off or on")
 	say("/pf vendor - turn the icon on what to sell, with a vendor open, off or on")
 	say("/pf ahmark - the same for what to sell on the AH, while you're there")
+	say("/pf keep [item | clear] - items kept (no sell icon); Alt+right-click one in your bags to keep it")
 	say("/pf minah [amount] - the lowest AH price worth listing at (e.g. 10s; 0 for off)")
 	say("/pf goldlog [n] - the last gold changes, and where each was put")
 	say("/pf settings - Profiteer's settings (also in Options > AddOns)")

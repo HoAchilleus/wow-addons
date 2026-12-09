@@ -8,6 +8,8 @@ All notable changes to Profiteer. The format follows
 
 ### Added
 
+- Alt+right-click an item in your bags to keep it: no sell badge on it at a
+  vendor or the AH. `/pf keep` lists, adds or clears kept items.
 - Selling a spare copy of a recipe you already know counts toward paying that
   recipe back in **By recipe**, and in `v_recipe_payback` in the export.
 - Dungeon runs, raids, and questing and farming out in the world, each with
