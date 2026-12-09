@@ -133,6 +133,28 @@ describe("Profiteer list", function()
 			end
 		end
 
+		it("spreads a placed Alchemy Lab's cost over the flasks your bags make", function()
+			local WISDOM = 17636     -- 30 Dreamfoil, 10 Mountain Silversage, Black Lotus, Crystal Vial
+			AH[13511] = 20000        -- the flask: 2g
+			AH[13463], AH[13467], AH[13468] = 100, 100, 5000
+			AH[279990] = 30000       -- an Alchemy Laboratory on the AH: 3g
+			-- Cost: 3000 + 1000 + 5000 + 500 (vial, vendor) = 9500; sells for 19000: 95s profit.
+			local bags = { [13463] = 100, [13467] = 40, [13468] = 3, [8925] = 10 }
+			_G.C_Item = { GetItemCount = function(item) return bags[item] or 0 end }
+			local text = details(WISDOM)
+			assert.matches("\n%[Alchemy Lab%]\n", text)
+			assert.matches("\nEach one: 3g %(Alchemy Laboratory · AH · lasts ~10m%)\n", text)
+			assert.matches("\nWorth it from: 4 crafts %(covers the Alchemy Lab%)\n", text)
+			-- Dreamfoil and Black Lotus allow 3: 3 x 95s - 3g = -15s, short of the 4 needed.
+			assert.matches("\nYour bags make: 3 crafts %(%-5s each after the Alchemy Lab%)\n", text)
+			assert.matches("\nBatch profit: %-15s\n", text)
+			bags[13463], bags[13468] = 300, 10   -- now Silversage allows 4
+			text = details(WISDOM)
+			assert.matches("\nBatch profit: 80s\n", text)       -- 4 x 95s - 3g
+			_G.C_Item = nil
+			AH[13511], AH[13463], AH[13467], AH[13468], AH[279990] = nil, nil, nil, nil, nil
+		end)
+
 		it("sets out the profit, sale, cost and reagents", function()
 			local text = details(ELIXIR)
 			assert.matches("^Minor Troll's Blood Elixir\nAlchemy · makes 1\n%[Profit%]\n", text)

@@ -8,6 +8,8 @@ All notable changes to Profiteer. The format follows
 
 ### Added
 
+- Recipes made at an Alchemy Lab (flasks) show what a lab costs, how many
+  crafts cover it, and the batch profit of the mats in your bags after it.
 - Alt+right-click an item in your bags to keep it: no sell badge on it at a
   vendor or the AH. `/pf keep` lists, adds or clears kept items.
 - Selling a spare copy of a recipe you already know counts toward paying that

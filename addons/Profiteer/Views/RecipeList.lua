@@ -82,6 +82,12 @@ function RecipeList.Rows(calc, opts)
 					shared = cooldownGroup and (cooldownGroup:match("^(.-)%s+%-") or cooldownGroup) or nil,
 					station = Recipes.Station(recipe.spell),
 				}
+				local placed = Recipes.PlacedStation(recipe.spell)
+				if placed then
+					local row = rows[#rows]
+					row.placed = placed
+					row.stationCost, row.stationFrom = calc:UnitCost(placed.item)
+				end
 			end
 		end
 	end
@@ -138,6 +144,48 @@ local function joined(parts, separator)
 	return table.concat(out, separator or " · ")
 end
 
+-- How many crafts the reagents in your bags make, or nil without the game.
+function RecipeList.CraftsInBags(recipe)
+	if not (C_Item and C_Item.GetItemCount) then return nil end
+	local crafts
+	for _, reagent in ipairs(recipe.reagents) do
+		local n = math.floor((C_Item.GetItemCount(reagent.item) or 0) / reagent.count)
+		crafts = math.min(crafts or n, n)
+	end
+	return crafts or 0
+end
+
+local STATION_FROM = { auction = "AH", vendor = "vendor", craft = "to make" }
+
+-- A station you place yourself (an Alchemy Laboratory) costs its mats each
+-- time, shared by everything made while it stands: how many crafts cover it,
+-- and what the mats in your bags make after paying for it.
+function RecipeList.StationLines(sheet, row)
+	local placed, cost, profit = row.placed, row.stationCost, row.profit
+	local lab = Recipes.Item(placed.item)
+	sheet:Header(row.station)
+	local lasts = "lasts ~" .. Format.Duration(placed.lasts)
+	if not cost then
+		sheet:Row("Each one", "-", { tone = "muted", note = joined({ lab and lab.name, "no price", lasts }) })
+		return
+	end
+	sheet:Row("Each one", Format.Money(cost), { note = joined({ lab and lab.name,
+		STATION_FROM[row.stationFrom] or row.stationFrom, lasts }) })
+	if not (profit and profit > 0) then return end
+	local crafts = math.ceil(cost / profit)
+	sheet:Row("Worth it from", crafts .. (crafts == 1 and " craft" or " crafts"), { note = "covers the " .. row.station })
+	local inBags = RecipeList.CraftsInBags(row.recipe)
+	if inBags == nil then return end
+	if inBags == 0 then
+		sheet:Row("Your bags make", "none", { tone = "muted" })
+		return
+	end
+	local total = inBags * profit - cost
+	sheet:Row("Your bags make", inBags .. (inBags == 1 and " craft" or " crafts"), {
+		note = Format.Money(total / inBags) .. " each after the " .. row.station, noteTone = Sheet.Tone(total) })
+	sheet:Row("Batch profit", Format.Money(total), { tone = Sheet.Tone(total) })
+end
+
 -- The details panel for a recipe row, as a Sheet.
 function RecipeList.Details(row)
 	local recipe, result = row.recipe, row.result
@@ -182,6 +230,8 @@ function RecipeList.Details(row)
 			sheet:Row(label, "-", { tone = "bad", note = "no price" })
 		end
 	end
+
+	if row.placed then RecipeList.StationLines(sheet, row) end
 
 	if result.sellTo == "auction" then
 		sheet:Header("Market")

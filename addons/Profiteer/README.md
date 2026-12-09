@@ -47,6 +47,10 @@ login and a few seconds after you close the auction house.
     same group (like Transmute) share one cooldown.
   - **Station** is where a recipe must be crafted: an anvil, forge, cooking
     fire, moonwell and so on.
+    For an Alchemy Lab, which you place yourself and which lasts about 10
+    minutes, the recipe's details show what one costs (on the AH or to
+    make), how many crafts cover it, and what the mats in your bags make
+    after paying for it.
   - **Recipe** is what learning a recipe nobody knows costs: the trainer's
     fee, or its recipe item at a vendor or on the AH.
   - **Listed** is how many of the last 14 days the item was on the auction

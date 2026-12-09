@@ -112,6 +112,19 @@ function Recipes.Station(spell)
 	return ns.Data and ns.Data.Stations and ns.Data.Stations[spell]
 end
 
+-- Stations you place yourself, used up after a while: the item that places
+-- one, and about how long it lasts in seconds (Forever's Alchemy Laboratory:
+-- about 10 minutes, by the player's watch).
+Recipes.PLACED_STATIONS = {
+	["Alchemy Lab"] = { item = 279990, lasts = 600 },
+}
+
+-- The placed station a recipe needs ({ item, lasts }), or nil.
+function Recipes.PlacedStation(spell)
+	local station = Recipes.Station(spell)
+	return station and Recipes.PLACED_STATIONS[station]
+end
+
 function Recipes.ProfessionName(id)
 	return ns.Data and ns.Data.Professions and ns.Data.Professions[id]
 end
