@@ -135,6 +135,22 @@ describe("Profiteer advice", function()
 		end)
 	end)
 
+	it("leaves the AH out for a soulbound copy of a tradeable item", function()
+		assert.are.same({ "vendor" }, hows(ns.Advice.For(EARTHROOT, nil, true)))
+		_G.ITEM_SOULBOUND = "Soulbound"
+		tooltipHook(GameTooltip, { id = EARTHROOT, lines = { { leftText = "Earthroot" }, { leftText = "Soulbound" } } })
+		assert.are.same({ "VENDOR = 20c" }, GameTooltip.lines)
+		_G.ITEM_SOULBOUND = nil
+	end)
+
+	it("knows a bag item is soulbound from its slot", function()
+		_G.C_Container = { GetContainerItemInfo = function() return { isBound = true } end }
+		GameTooltip.owner = { GetBagID = function() return 0 end, GetID = function() return 1 end }
+		tooltipHook(GameTooltip, { id = EARTHROOT })
+		assert.are.same({ "VENDOR = 20c" }, GameTooltip.lines)
+		_G.C_Container = nil
+	end)
+
 	describe("the lowest AH price worth listing at", function()
 		it("advises a vendor for things too cheap to bother listing", function()
 			ProfiteerDB.settings.minAuction = 100            -- Earthroot's 60c is under 1s

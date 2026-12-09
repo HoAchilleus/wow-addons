@@ -128,10 +128,11 @@ end
 -- .learn is a recipe nobody knows yet (but the game has shown exists) that
 -- would get more from the item than any of those, if there is one:
 --   { recipe, value (per item), profit (per craft), cost (to learn, or nil), from }
-function Advice.For(item, c)
+-- `bound` says this copy is soulbound (an equipped BoE, say): no AH for it.
+function Advice.For(item, c, bound)
 	c = c or Advice.Calculator()
 	local options = {}
-	if not bindsOnPickup(item) then
+	if not bound and not bindsOnPickup(item) then
 		local price = AuctionatorSource.Price(item)
 		if price then
 			options[#options + 1] = { how = "auction", value = price * (1 - AH_CUT), price = price,

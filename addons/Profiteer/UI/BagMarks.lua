@@ -34,30 +34,36 @@ local BATCH = "bagmarks"
 
 local buttons, known = {}, {}    -- every item button, as a list and a set
 local badges = {}                -- [button] = its badge
-local verdicts = {}              -- [item] = the best way to sell it (option.how), or false
+local verdicts = {}              -- [item, -item if soulbound] = the best way to sell it (option.how), or false
 local here, queued = nil, false  -- the place open now (a key of PLACES)
 
-local function bestWay(item)
-	if verdicts[item] == nil then
-		local best = Advice.For(item).best
-		verdicts[item] = best and best.how or false
+-- A soulbound copy of a tradeable item (an equipped BoE) can't go on the AH,
+-- so its verdict is kept apart from the item's.
+local function verdictKey(item, bound) return bound and -item or item end
+
+local function bestWay(item, bound)
+	local k = verdictKey(item, bound)
+	if verdicts[k] == nil then
+		local best = Advice.For(item, nil, bound).best
+		verdicts[k] = best and best.how or false
 	end
-	return verdicts[item]
+	return verdicts[k]
 end
 
 local function enabled()
 	return here ~= nil and Store.Setting(PLACES[here].setting)
 end
 
--- The item a button holds, if it's in your bags and can be sold here.
--- (Buttons showing the bank, or another character's bags, aren't.)
+-- The item a button holds, if it's in your bags and can be sold here, and
+-- whether that copy is soulbound. (Buttons showing the bank, or another
+-- character's bags, aren't.)
 local function itemOf(button)
 	local parent = button:GetParent()
 	local bag, slot = parent and parent.GetID and parent:GetID(), button:GetID()
 	local shown = button.BGR and button.BGR.itemID
 	if not (shown and bag and slot and bag >= 0 and bag <= LAST_BAG and slot > 0) then return nil end
 	local info = C_Container.GetContainerItemInfo(bag, slot)
-	if info and info.itemID == shown and PLACES[here].allows(info) then return shown end
+	if info and info.itemID == shown and PLACES[here].allows(info) then return shown, info.isBound == true end
 	return nil
 end
 
@@ -97,8 +103,9 @@ local function show(button, place)
 end
 
 local function paint(button)
-	local item = enabled() and itemOf(button)
-	show(button, item and bestWay(item) == here and PLACES[here] or nil)
+	local item, bound
+	if enabled() then item, bound = itemOf(button) end
+	show(button, item and bestWay(item, bound) == here and PLACES[here] or nil)
 end
 
 -- Checks every button again: straight off to clear them, otherwise a slice
@@ -116,8 +123,8 @@ end
 -- Baganator filled a button in.
 local function filled(button)
 	if not enabled() then return end
-	local item = itemOf(button)
-	if item and verdicts[item] == nil then
+	local item, bound = itemOf(button)
+	if item and verdicts[verdictKey(item, bound)] == nil then
 		show(button, nil)
 		if not queued then   -- the whole bag is often filled in at once
 			queued = true

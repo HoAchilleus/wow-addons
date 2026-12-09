@@ -57,6 +57,9 @@ All notable changes to Profiteer. The format follows
 
 ### Fixed
 
+- A soulbound copy of an item that can usually be traded, such as a BoE you've
+  equipped, no longer gets "Sell on AH" advice or the AH badge: the tooltip
+  and the vendor badge treat it as vendor-only.
 - Paying a trainer just after using the mailbox counted as mail: a trainer's
   or flight master's fee now counts as that, and opening one NPC's window (or
   its frame hiding) closes the last. Gold sent with the Send button to your

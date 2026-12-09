@@ -139,11 +139,12 @@ end
 
 -- The lines to add for `count` of an item (a stack; 1 if not), each
 -- { left, right, leftColor, rightColor }; none when there's no price at all.
--- With `whole`, the figures are for the whole stack.
-function Tooltip.Lines(item, count, whole)
+-- With `whole`, the figures are for the whole stack; with `bound`, the copy
+-- shown is soulbound and can't go on the AH.
+function Tooltip.Lines(item, count, whole, bound)
 	count = count or 1
 	local times = whole and count or 1
-	local options = Advice.For(item)
+	local options = Advice.For(item, nil, bound)
 	local lines = {}
 	local title = (whole and count > 1) and ("Profiteer (x" .. count .. ")") or "Profiteer"
 	if options.best then
@@ -183,11 +184,29 @@ function Tooltip.StackCount(tooltip)
 	return 1
 end
 
-local function add(tooltip, item)
+-- Whether the copy a tooltip shows is soulbound (or account bound): its
+-- bag slot says so, or the tooltip has the game's line for it. A link or a
+-- vendor's item isn't.
+local BOUND_LINES = { "ITEM_SOULBOUND", "ITEM_ACCOUNTBOUND", "ITEM_BNETACCOUNTBOUND" }
+function Tooltip.IsBound(tooltip, data)
+	local owner = tooltip.GetOwner and tooltip:GetOwner()
+	if type(owner) == "table" and owner.GetBagID and owner.GetID and C_Container and C_Container.GetContainerItemInfo then
+		local ok, info = pcall(C_Container.GetContainerItemInfo, owner:GetBagID(), owner:GetID())
+		if ok and info and info.isBound then return true end
+	end
+	for _, line in ipairs(data and data.lines or {}) do
+		for _, name in ipairs(BOUND_LINES) do
+			if _G[name] and line.leftText == _G[name] then return true end
+		end
+	end
+	return false
+end
+
+local function add(tooltip, item, data)
 	if not (item and enabled()) then return end
 	if issecretvalue and issecretvalue(item) then return end
 	local whole = IsShiftKeyDown and IsShiftKeyDown()
-	local lines = Tooltip.Lines(item, Tooltip.StackCount(tooltip), whole)
+	local lines = Tooltip.Lines(item, Tooltip.StackCount(tooltip), whole, Tooltip.IsBound(tooltip, data))
 	if #lines > 0 then tooltip:AddLine(" ") end   -- sets Profiteer's part apart
 	for _, line in ipairs(lines) do
 		local l, r = line[3], line[4]
@@ -220,7 +239,7 @@ function Tooltip.Init()
 	local processor = TooltipDataProcessor
 	if processor and processor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
 		processor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-			if wanted(tooltip) then add(tooltip, itemOf(tooltip, data)) end
+			if wanted(tooltip) then add(tooltip, itemOf(tooltip, data), data) end
 		end)
 		-- Leave the game's "Sell Price" line off: the vendor price is in ours.
 		local lineTypes = Enum.TooltipDataLineType

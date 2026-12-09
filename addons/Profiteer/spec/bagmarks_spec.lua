@@ -110,6 +110,18 @@ describe("Profiteer bag marks", function()
 		assert.are.same({ 1, 0, 0.8, 1 }, (vials:GetChildren()).fill._color)
 	end)
 
+	it("marks a soulbound copy of an AH item to sell to a vendor", function()
+		ready()
+		local herbs, bound = newButton(1, 4), newButton(1, 5)
+		for _, button in ipairs({ herbs, bound }) do listener({ regionType = "ItemButton", region = button }) end
+		put(herbs, 1, 4, EARTHROOT)
+		put(bound, 1, 5, EARTHROOT, nil, true)
+		wow.fire("MERCHANT_SHOW")
+		settle()
+		assert.is_false(marked(herbs))                    -- this one's for the AH
+		assert.is_true(marked(bound))                     -- this one can only go to a vendor
+	end)
+
 	it("keeps up as the button's item changes", function()
 		local button = ready()
 		wow.fire("MERCHANT_SHOW")
