@@ -18,6 +18,8 @@ describe("Profiteer advice", function()
 		function tooltip.GetOwner() return tooltip.owner end
 		function tooltip.IsShown() return true end
 		function tooltip.RefreshData() refreshed = refreshed + 1 end
+		function tooltip.SetRecipeReagentItem() end
+		function tooltip.Show() end
 		function tooltip.AddDoubleLine(_, left, right)
 			tooltip.raw = right
 			tooltip.icon = left:match("^|T(.-):18:18|t ") or tooltip.icon
@@ -141,6 +143,12 @@ describe("Profiteer advice", function()
 		tooltipHook(GameTooltip, { id = EARTHROOT, lines = { { leftText = "Earthroot" }, { leftText = "Soulbound" } } })
 		assert.are.same({ "VENDOR = 20c" }, GameTooltip.lines)
 		_G.ITEM_SOULBOUND = nil
+	end)
+
+	it("adds to a reagent's tooltip in the profession window", function()
+		GameTooltip.owner = { reagentSlotSchematic = { reagents = { { itemID = EARTHROOT } } } }
+		GameTooltip:SetRecipeReagentItem(ELIXIR, 2)
+		assert.are.same({ "SELL ON AH = 57c", "  Vendor = 20c" }, GameTooltip.lines)
 	end)
 
 	it("says on the tooltip when you're keeping an item", function()

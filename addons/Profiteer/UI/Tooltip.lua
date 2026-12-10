@@ -205,9 +205,18 @@ function Tooltip.IsBound(tooltip, data)
 	return false
 end
 
+-- The tooltips Profiteer has added to since they were last cleared: a
+-- tooltip can come through more than one hook, and gets our lines once.
+-- Only for those whose clearing we hear about (`guarded`).
+local added, guarded = {}, {}
+
 local function add(tooltip, item, data)
 	if not (item and enabled()) then return end
 	if issecretvalue and issecretvalue(item) then return end
+	if guarded[tooltip] then
+		if added[tooltip] then return end
+		added[tooltip] = true
+	end
 	local whole = IsShiftKeyDown and IsShiftKeyDown()
 	local lines = Tooltip.Lines(item, Tooltip.StackCount(tooltip), whole, Tooltip.IsBound(tooltip, data))
 	if #lines > 0 then tooltip:AddLine(" ") end   -- sets Profiteer's part apart
@@ -238,12 +247,58 @@ local function wanted(tooltip)
 	return tooltip == GameTooltip or tooltip == ItemRefTooltip
 end
 
+-- A reagent in the profession window: the item in that reagent slot.
+local function reagentItem(tooltip, recipe, slot)
+	local api = C_TradeSkillUI
+	if api and api.GetRecipeFixedReagentItemLink and recipe and slot then
+		local ok, link = pcall(api.GetRecipeFixedReagentItemLink, recipe, slot)
+		local item = ok and itemFromLink(link)
+		if item then return item end
+	end
+	-- The slot's own record of its reagents, on the button or the slot it's in.
+	local owner = tooltip.GetOwner and tooltip:GetOwner()
+	for _, frame in ipairs({ owner, owner and owner.GetParent and owner:GetParent() }) do
+		local schematic = type(frame) == "table" and frame.reagentSlotSchematic
+		local first = schematic and schematic.reagents and schematic.reagents[1]
+		if first and first.itemID then return first.itemID end
+	end
+	return nil
+end
+
+-- Tooltips the game fills in some other way than as an item, for an item:
+-- reagents in the profession window, on some clients.
+local function hookOthers(processor)
+	if processor.AllTypes then
+		processor.AddTooltipPostCall(processor.AllTypes, function(tooltip, data)
+			if not wanted(tooltip) or (data and data.type == Enum.TooltipDataType.Item) then return end
+			if TooltipUtil and TooltipUtil.GetDisplayedItem then
+				local ok, _, link = pcall(TooltipUtil.GetDisplayedItem, tooltip)
+				if ok then add(tooltip, itemFromLink(link), data) end
+			end
+		end)
+	end
+	if GameTooltip and GameTooltip.SetRecipeReagentItem then
+		hooksecurefunc(GameTooltip, "SetRecipeReagentItem", function(tooltip, recipe, slot)
+			add(tooltip, reagentItem(tooltip, recipe, slot))
+			tooltip:Show()   -- fits the tooltip round the lines added
+		end)
+	end
+end
+
 function Tooltip.Init()
 	local processor = TooltipDataProcessor
+	for _, tooltip in ipairs({ GameTooltip, ItemRefTooltip }) do
+		if tooltip and tooltip.HookScript then
+			guarded[tooltip] = true
+			tooltip:HookScript("OnTooltipCleared", function(self) added[self] = nil end)
+			tooltip:HookScript("OnHide", function(self) added[self] = nil end)
+		end
+	end
 	if processor and processor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
 		processor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
 			if wanted(tooltip) then add(tooltip, itemOf(tooltip, data), data) end
 		end)
+		hookOthers(processor)
 		-- Leave the game's "Sell Price" line off: the vendor price is in ours.
 		local lineTypes = Enum.TooltipDataLineType
 		if processor.AddLinePreCall and lineTypes and lineTypes.SellPrice then
