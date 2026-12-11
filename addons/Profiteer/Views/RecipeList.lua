@@ -224,10 +224,8 @@ function RecipeList.Details(row)
 			if line.source == "auction" then
 				note, tone = verdict(line.unit, History.Normal(history, line.item, today, RecipeList.NORMAL_SPAN))
 			end
-			-- The figure is for all of them: say what one costs when there's more.
-			local each = line.count > 1 and (Format.Money(line.unit) .. " each") or nil
 			sheet:Row(label, Format.Money(line.total),
-				{ note = joined({ SOURCE_TEXT[line.source] or line.source, each, note }), noteTone = tone })
+				{ note = joined({ SOURCE_TEXT[line.source] or line.source, note }), noteTone = tone })
 		else
 			sheet:Row(label, "-", { tone = "bad", note = "no price" })
 		end

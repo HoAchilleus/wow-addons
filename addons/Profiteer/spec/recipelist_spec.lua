@@ -161,7 +161,7 @@ describe("Profiteer list", function()
 			assert.matches("\nProfit: 1s 36c %(252%%%)\n", text)
 			assert.matches("\nSells for: 1s 90c %(AH after cut%)\n", text)
 			assert.matches("\nCost: 54c\n", text)
-			assert.matches("\n2x Earthroot: 40c %(AH · 20c each%)\n", text)
+			assert.matches("\n2x Earthroot: 40c %(AH%)\n", text)
 			assert.matches("\n1x Empty Vial: 4c %(vendor%)\n", text)
 			assert.matches("Not seen in the game yet", text)
 		end)
@@ -186,9 +186,9 @@ describe("Profiteer list", function()
 			local history = ns.Store.History()
 			history[2449] = {}
 			for d = 1, 7 do history[2449][TODAY - d] = "25:25:" end   -- normally 25c; 20c now
-			assert.matches("2x Earthroot: 40c %(AH · 20c each · cheap %-20%%%)", details(ELIXIR))
+			assert.matches("2x Earthroot: 40c %(AH · cheap %-20%%%)", details(ELIXIR))
 			for d = 1, 7 do history[2449][TODAY - d] = "15:15:" end
-			assert.matches("2x Earthroot: 40c %(AH · 20c each · dear %+33%%%)", details(ELIXIR))
+			assert.matches("2x Earthroot: 40c %(AH · dear %+33%%%)", details(ELIXIR))
 		end)
 
 		it("gives a cooldown and who shares it", function()
