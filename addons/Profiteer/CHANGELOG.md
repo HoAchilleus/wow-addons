@@ -35,6 +35,8 @@ All notable changes to Profiteer. The format follows
 
 ### Changed
 
+- A recipe's reagent lines say what one costs ("70c each") when it takes
+  more than one: the figure is for all of them.
 - Vendor sell prices come from the game itself when it has the item loaded,
   so a price the server changed after the data was generated (Undeath Engine:
   2g 50s in the data, 50s in the game) no longer shows wrongly in tooltips,
