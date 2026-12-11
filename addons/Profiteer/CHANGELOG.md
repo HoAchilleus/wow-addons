@@ -26,8 +26,8 @@ All notable changes to Profiteer. The format follows
   repairs, training, quest costs and AH deposits.
 - At the AH, the items in your bags (in Baganator) best sold there get a light
   blue badge. `/pf ahmark` turns it off.
-- Shift-click a row in the profit browser to search for its item at the AH, or
-  link it in chat while you're typing there.
+- Shift-click a row in the profit browser, or a reagent in a recipe's details,
+  to search for its item at the AH, or link it in chat while you're typing there.
 - With a vendor open, the items in your bags (in Baganator) best sold to one
   get a pink badge at their top right. `/pf vendor` turns it off.
 - Tooltips of items you crafted show the break-even price: what to list one at

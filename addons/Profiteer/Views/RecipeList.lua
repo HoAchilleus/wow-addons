@@ -225,9 +225,9 @@ function RecipeList.Details(row)
 				note, tone = verdict(line.unit, History.Normal(history, line.item, today, RecipeList.NORMAL_SPAN))
 			end
 			sheet:Row(label, Format.Money(line.total),
-				{ note = joined({ SOURCE_TEXT[line.source] or line.source, note }), noteTone = tone })
+				{ note = joined({ SOURCE_TEXT[line.source] or line.source, note }), noteTone = tone, item = line.item })
 		else
-			sheet:Row(label, "-", { tone = "bad", note = "no price" })
+			sheet:Row(label, "-", { tone = "bad", note = "no price", item = line.item })
 		end
 	end
 

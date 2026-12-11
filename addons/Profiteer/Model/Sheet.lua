@@ -36,12 +36,13 @@ function Sheet:Header(text)
 end
 
 -- `opts`: tone (of the value), big (a headline row), note (small text beside
--- the value) and noteTone.
+-- the value), noteTone, and item: the item the row is about (Shift-click
+-- searches for it at the AH, or links it in chat).
 function Sheet:Row(label, value, opts)
 	opts = opts or {}
 	self.lines[#self.lines + 1] = {
 		kind = "row", label = label, value = value,
-		tone = opts.tone, big = opts.big, note = opts.note, noteTone = opts.noteTone,
+		tone = opts.tone, big = opts.big, note = opts.note, noteTone = opts.noteTone, item = opts.item,
 	}
 	return self
 end

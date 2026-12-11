@@ -72,4 +72,23 @@ describe("Profiteer item links", function()
 		assert.are.equal(1, #inserted)
 		assert.is_not_nil(ns.Browser.state.selected)
 	end)
+
+	it("works on a recipe's reagent lines in the details panel", function()
+		ns.Seen.Mark(ELIXIR, "trainer", ns.Store.Today())
+		ns.Browser.state.scope, ns.Browser.state.profession = "seen", nil
+		SlashCmdList.PROFITEER("")
+		shift = false
+		ns.Browser._Parts().rows[1]:_Click()
+		local details = ns.Browser._Parts().details
+		local earthroot, cost
+		for _, line in ipairs(details.lines) do
+			if line:IsShown() and line.item == 2449 then earthroot = line end
+			if line:IsShown() and line.tipTitle == "Cost" then cost = line end
+		end
+		earthroot:_RunScript("OnMouseUp", "LeftButton")    -- not shifted: nothing
+		shift = true
+		cost:_RunScript("OnMouseUp", "LeftButton")         -- not about an item
+		earthroot:_RunScript("OnMouseUp", "LeftButton")
+		assert.are.same({ "Earthroot" }, inserted)
+	end)
 end)

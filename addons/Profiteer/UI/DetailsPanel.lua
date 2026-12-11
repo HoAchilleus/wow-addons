@@ -51,6 +51,10 @@ function DetailsPanel:Line(i)
 	line.rule:SetPoint("BOTTOMRIGHT", 0, 2)
 	line.rule:SetColorTexture(1, 0.82, 0, 0.25)
 	Widgets.Explain(line)   -- what a row's figure means, for those the glossary knows
+	-- Shift-click a row about an item (a reagent) to search for it at the AH.
+	line:SetScript("OnMouseUp", function(l)
+		if l.item and ns.ItemLink.Wanted() then ns.ItemLink.Insert(l.item, l.itemName) end
+	end)
 	self.lines[i] = line
 	return line
 end
@@ -71,6 +75,9 @@ function DetailsPanel:Show(sheet)
 		line:SetPoint("TOPLEFT", 0, y)
 		line:SetPoint("TOPRIGHT", 0, y)
 		line.tipTitle = entry.kind == "row" and entry.label or nil
+		line.item = entry.kind == "row" and entry.item or nil
+		line.itemName = line.item and entry.label:gsub("^%d+x ", "") or nil
+		if line.SetMouseClickEnabled then line:SetMouseClickEnabled(line.item ~= nil) end
 		line.tip = entry.kind == "row" and Glossary.Explain(entry.label, self.view) or nil
 		line.rule:SetShown(entry.kind == "header")
 		line.value:SetShown(entry.kind == "row")

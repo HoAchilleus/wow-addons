@@ -189,7 +189,8 @@ running total or gold, where it stands and how it's changed).
 
 Shift-click a row on any tab to search for its item at the AH (in Auctionator's
 Shopping tab, or the AH's own search box if that's showing). While you're typing
-in chat it links the item there instead.
+in chat it links the item there instead. The reagent lines in a recipe's
+details work the same way.
 
 ### Flips
 
