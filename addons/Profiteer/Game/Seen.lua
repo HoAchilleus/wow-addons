@@ -6,14 +6,52 @@
 --   trainer     offered by a trainer (which also gives the skill to learn it)
 --   auction     its recipe item (pattern, plans...) has an auction price
 --   vendor      its recipe item is sold by a merchant
--- Profession windows also tell us which recipes this character knows, and how
--- many items a craft really makes.
+-- Profession windows also tell us which recipes this character knows, how
+-- many items a craft really makes, and its reagents as the server has them
+-- now (hotfixes change some after the data was generated).
 local _, ns = ...
 
 local Seen = {}
 ns.Seen = Seen
 
 local Recipes, Store = ns.Recipes, ns.Store
+
+-- Reagents read from a profession window win over the data's.
+function Recipes.Overrides(spell)
+	local db = ProfiteerDB and ProfiteerDB.recipes
+	local stored = db and db[spell]
+	return stored and stored.reagents
+end
+
+-- A recipe's reagents as a profession window's schematic shows them, as
+-- { item, count, ... }, or nil when it doesn't show them. Only the basic
+-- reagents every craft needs: not optional or finishing ones.
+local function schematicReagents(schematic)
+	local slots = schematic and schematic.reagentSlotSchematics
+	if not slots then return nil end
+	local basic = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
+	local flat = {}
+	for _, slot in ipairs(slots) do
+		local first = slot.reagents and slot.reagents[1]
+		local isBasic = basic == nil or slot.reagentType == nil or slot.reagentType == basic
+		if first and first.itemID and isBasic and slot.required ~= false and (slot.quantityRequired or 0) > 0 then
+			flat[#flat + 1] = first.itemID
+			flat[#flat + 1] = slot.quantityRequired
+		end
+	end
+	return #flat > 0 and flat or nil
+end
+
+-- Whether two flat reagent lists match; `skip` fields of `b` come first (5
+-- for a row of the data, whose reagents start at its 6th field).
+local function sameReagents(a, b, skip)
+	skip = skip or 0
+	if #a ~= #b - skip then return false end
+	for i, v in ipairs(a) do
+		if b[i + skip] ~= v then return false end
+	end
+	return true
+end
 
 function Seen.Mark(spell, how, day)
 	if not Recipes.Get(spell) then return false end
@@ -57,7 +95,7 @@ function Seen.ScanProfession(day)
 	if not (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) then return 0, 0 end
 	-- Another player's recipes still show what's in the game, but not what you know.
 	local known = othersProfession() and {} or Store.Character().known
-	local listed, learned = 0, 0
+	local listed, learned, changed = 0, 0, false
 	for _, spell in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
 		if Recipes.Get(spell) then
 			listed = listed + 1
@@ -73,7 +111,22 @@ function Seen.ScanProfession(day)
 			if schematic and schematic.quantityMin and schematic.quantityMin > 0 then
 				Store.Recipe(spell).yield = { schematic.quantityMin, schematic.quantityMax or schematic.quantityMin }
 			end
+			local reagents = schematicReagents(schematic)
+			if reagents then
+				local row = ns.Data.Recipes[spell]
+				local override = not sameReagents(reagents, row, 5) and reagents or nil
+				local stored = Store.Recipe(spell)
+				local before = stored.reagents
+				if (before == nil) ~= (override == nil) or (override and not sameReagents(override, before)) then
+					stored.reagents = override
+					changed = true
+				end
+			end
 		end
+	end
+	if changed then
+		Recipes.Reset()
+		ns.Events.Fire(ns.Events.PRICES_UPDATED)
 	end
 	return listed, learned
 end

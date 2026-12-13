@@ -27,12 +27,24 @@ local function unpackRecipe(spell, row)
 	return recipe
 end
 
+-- Reagents the game itself has shown for a recipe, where they differ from
+-- the data (a server hotfix the data doesn't have yet): set by Game/Seen.lua
+-- to function(spell) returning { item, count, item, count... } or nil.
+Recipes.Overrides = nil
+
 -- The recipe a spell casts, or nil.
 function Recipes.Get(spell)
 	local recipe = cache[spell]
 	if recipe == nil then
 		local row = data()[spell]
 		recipe = row and unpackRecipe(spell, row) or false
+		local override = recipe and Recipes.Overrides and Recipes.Overrides(spell)
+		if override then
+			recipe.reagents = {}
+			for i = 1, #override, 2 do
+				recipe.reagents[#recipe.reagents + 1] = { item = override[i], count = override[i + 1] }
+			end
+		end
 		cache[spell] = recipe
 	end
 	return recipe or nil

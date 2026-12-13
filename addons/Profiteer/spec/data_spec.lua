@@ -19,12 +19,12 @@ describe("Profiteer data", function()
 	end)
 
 	it("takes the game's sell price over the data's when the game has one", function()
-		local ENGINE = 273130                                     -- Undeath Engine: 2g 50s in the data
-		assert.are.equal(25000, ns.Recipes.Item(ENGINE).vendorSell)
+		local ENGINE = 273130                                     -- Undeath Engine: 50s in the data
+		assert.are.equal(5000, ns.Recipes.Item(ENGINE).vendorSell)
 		_G.C_Item = { GetItemInfo = function(item)
-			if item == ENGINE then return "Undeath Engine", nil, nil, nil, nil, nil, nil, nil, nil, nil, 5000 end
+			if item == ENGINE then return "Undeath Engine", nil, nil, nil, nil, nil, nil, nil, nil, nil, 4000 end
 		end }
-		assert.are.equal(5000, ns.Recipes.Item(ENGINE).vendorSell)  -- 50s in the game
+		assert.are.equal(4000, ns.Recipes.Item(ENGINE).vendorSell)  -- 40s in the game, say after a hotfix
 		assert.are.equal(500, ns.Recipes.Item(8925).vendorBuy)      -- not loaded yet: the data's
 		_G.C_Item = nil
 	end)

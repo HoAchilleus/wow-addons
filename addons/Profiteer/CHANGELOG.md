@@ -35,6 +35,11 @@ All notable changes to Profiteer. The format follows
 
 ### Changed
 
+- Recipe data from build 1.60.1.71346 (new vendor prices for six items, and a
+  few engineering and cooking reagents).
+- Opening a profession window reads each recipe's reagents as the server has
+  them now, so a hotfix that changes a recipe is priced right before the data
+  catches up.
 - Vendor sell prices come from the game itself when it has the item loaded,
   so a price the server changed after the data was generated (Undeath Engine:
   2g 50s in the data, 50s in the game) no longer shows wrongly in tooltips,

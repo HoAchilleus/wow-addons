@@ -38,7 +38,7 @@ describe("Profiteer in the game", function()
 	end
 
 	before_each(function()
-		merchant, trainer, profession = {}, {}, { recipes = {}, learned = {}, yields = {} }
+		merchant, trainer, profession = {}, {}, { recipes = {}, learned = {}, yields = {}, slots = {} }
 		wow.reset({
 			time = function(t) return t and os.time(t) or NOW end,
 			GetRealmName = function() return "" end,   -- as in Forever
@@ -61,8 +61,8 @@ describe("Profiteer in the game", function()
 				IsTradeSkillLinked = function() return profession.linked or false end,
 				GetRecipeInfo = function(spell) return { learned = profession.learned[spell] or false } end,
 				GetRecipeSchematic = function(spell)
-					local y = profession.yields[spell]
-					return y and { quantityMin = y[1], quantityMax = y[2] } or { quantityMin = 1, quantityMax = 1 }
+					local y = profession.yields[spell] or { 1, 1 }
+					return { quantityMin = y[1], quantityMax = y[2], reagentSlotSchematics = profession.slots[spell] }
 				end,
 			},
 		})
@@ -215,6 +215,38 @@ describe("Profiteer in the game", function()
 			assert.are.same({ [ELIXIR] = true }, ProfiteerDB.characters["Crafter-5106"].known)
 			assert.is_true(ns.Seen.KnownByAnyone(ELIXIR))
 			assert.are.equal(3, ns.Seen.Yield(ns.Recipes.Get(ELIXIR)))
+		end)
+
+		it("takes a recipe's reagents from the profession window when the server changed them", function()
+			-- Minor Troll's Blood Elixir in the data: Peacebloom, 2 Earthroot, Empty Vial.
+			local function slot(item, n, extra)
+				local s = { reagents = { { itemID = item } }, quantityRequired = n, required = true }
+				for k, v in pairs(extra or {}) do s[k] = v end
+				return s
+			end
+			profession.recipes = { ELIXIR }
+			profession.slots[ELIXIR] = { slot(2447, 1), slot(2449, 2), slot(3371, 1) }
+			local fired = 0
+			ns.Events.On(ns.Events.PRICES_UPDATED, function() fired = fired + 1 end)
+			wow.fire("TRADE_SKILL_SHOW")
+			wow.runTimers()
+			assert.is_nil(ProfiteerDB.recipes[ELIXIR].reagents)     -- as the data has it
+			assert.are.equal(0, fired)
+			-- A hotfix: 3 Earthroot now, and an optional reagent that doesn't count.
+			profession.slots[ELIXIR] = { slot(2447, 1), slot(2449, 3), slot(3371, 1), slot(999, 1, { required = false }) }
+			wow.fire("TRADE_SKILL_LIST_UPDATE")
+			wow.runTimers()
+			assert.are.same({ 2447, 1, 2449, 3, 3371, 1 }, ProfiteerDB.recipes[ELIXIR].reagents)
+			assert.are.equal(3, ns.Recipes.Get(ELIXIR).reagents[2].count)
+			assert.are.equal(1, fired)
+			wow.fire("TRADE_SKILL_LIST_UPDATE")                     -- the same again: nothing new
+			wow.runTimers()
+			assert.are.equal(1, fired)
+			profession.slots[ELIXIR] = { slot(2447, 1), slot(2449, 2), slot(3371, 1) }   -- back as the data
+			wow.fire("TRADE_SKILL_LIST_UPDATE")
+			wow.runTimers()
+			assert.is_nil(ProfiteerDB.recipes[ELIXIR].reagents)
+			assert.are.equal(2, ns.Recipes.Get(ELIXIR).reagents[2].count)
 		end)
 
 		it("doesn't take being listed in a profession window as proof", function()
