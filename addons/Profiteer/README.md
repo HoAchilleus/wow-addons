@@ -185,6 +185,15 @@ for losses, gold for amounts held; hover one for its day. The details panel
 gives the total, the average a day, and the best and worst days (or for a
 running total or gold, where it stands and how it's changed).
 
+### Sales by hour
+
+**Sales by hour** in the Ledger tab shows when your AH sales happened, hour
+by hour through the day: sales, items, revenue and each hour's share. Click
+an hour for what sold most in it. The time comes from the sale's mail (how
+long it has left of its 30 days), so sales while you're offline count at the
+hour they sold, not when you collected them. Recorded from 14 December 2026;
+older sales only have their collection time.
+
 ### Shift-click
 
 Shift-click a row on any tab to search for its item at the AH (in Auctionator's

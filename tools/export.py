@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY, key TEXT UNIQUE, account TEXT, ts INTEGER, time TEXT, day INTEGER, date TEXT,
     who TEXT, kind TEXT, item INTEGER, n INTEGER, money INTEGER, cash REAL, value REAL, estimated INTEGER,
     spell INTEGER, src TEXT, recipe_item INTEGER, cash_profit REAL, craft_profit REAL,
-    partner TEXT, deposit INTEGER, session INTEGER);
+    partner TEXT, deposit INTEGER, session INTEGER, sold_at INTEGER);
 CREATE TABLE IF NOT EXISTS event_sessions (event_id INTEGER, session INTEGER, n INTEGER);
 CREATE TABLE IF NOT EXISTS sessions (
     account TEXT, id INTEGER, who TEXT, kind TEXT, label TEXT, place TEXT, start INTEGER, start_time TEXT,
@@ -220,7 +220,7 @@ def export_events(db: sqlite3.Connection, account: str, ledger: dict) -> int:
         row = (account, ts, time_text(ts), day, day_date(day), e.get("who"), e.get("kind"), e.get("item"),
                e.get("n"), e.get("money"), e.get("cash"), e.get("value"), 1 if e.get("est") else 0, e.get("spell"),
                e.get("src"), e.get("recipeItem"), cash_profit, craft_profit,
-               e.get("partner"), e.get("deposit"), e.get("session"))
+               e.get("partner"), e.get("deposit"), e.get("session"), e.get("soldAt"))
         existing = db.execute("SELECT id FROM events WHERE key = ?", (key,)).fetchone()
         if existing:
             # Already exported: refresh it, in case it was changed since (corrected by hand, say).
@@ -228,15 +228,15 @@ def export_events(db: sqlite3.Connection, account: str, ledger: dict) -> int:
             db.execute(
                 "UPDATE events SET account = ?, ts = ?, time = ?, day = ?, date = ?, who = ?, kind = ?, item = ?,"
                 " n = ?, money = ?, cash = ?, value = ?, estimated = ?, spell = ?, src = ?, recipe_item = ?,"
-                " cash_profit = ?, craft_profit = ?, partner = ?, deposit = ?, session = ? WHERE id = ?", (*row, event_id))
+                " cash_profit = ?, craft_profit = ?, partner = ?, deposit = ?, session = ?, sold_at = ? WHERE id = ?", (*row, event_id))
             db.execute("DELETE FROM event_sources WHERE event_id = ?", (event_id,))
             db.execute("DELETE FROM event_recipes WHERE event_id = ?", (event_id,))
             db.execute("DELETE FROM event_sessions WHERE event_id = ?", (event_id,))
         else:
             event_id = db.execute(
                 "INSERT INTO events (key, account, ts, time, day, date, who, kind, item, n, money, cash, value,"
-                " estimated, spell, src, recipe_item, cash_profit, craft_profit, partner, deposit, session)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (key, *row)).lastrowid
+                " estimated, spell, src, recipe_item, cash_profit, craft_profit, partner, deposit, session, sold_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (key, *row)).lastrowid
             new += 1
         for src, n in (e.get("from") or {}).items():
             db.execute("INSERT INTO event_sources VALUES (?, ?, ?)", (event_id, src, n))
@@ -306,7 +306,7 @@ def export_current(db: sqlite3.Connection, account: str, saved: dict) -> None:
 def add_columns(db: sqlite3.Connection) -> None:
     """Adds the columns a database from an earlier version doesn't have."""
     existing = {row[1] for row in db.execute("PRAGMA table_info(events)")}
-    for name, kind in (("partner", "TEXT"), ("deposit", "INTEGER"), ("session", "INTEGER")):
+    for name, kind in (("partner", "TEXT"), ("deposit", "INTEGER"), ("session", "INTEGER"), ("sold_at", "INTEGER")):
         if name not in existing:
             db.execute(f"ALTER TABLE events ADD COLUMN {name} {kind}")
 

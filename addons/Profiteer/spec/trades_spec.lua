@@ -24,7 +24,7 @@ describe("Profiteer trades", function()
 			-- Mail: each mail is { subject, money, item, count, name, invoice = { ... } }.
 			GetInboxHeaderInfo = function(i)
 				local m = mail[i]
-				return nil, nil, "Auction House", m.subject, m.money or 0, 0, 3, m.item ~= nil
+				return nil, nil, "Auction House", m.subject, m.money or 0, 0, m.daysLeft or 3, m.item ~= nil
 			end,
 			GetInboxInvoiceInfo = function(i)
 				local inv = mail[i].invoice
@@ -130,6 +130,16 @@ describe("Profiteer trades", function()
 			_G.TakeInboxMoney(1)
 			local sale = last()
 			assert.are.same({ "sell_ah", OUTPUT, 2, 380, 300 }, { sale.kind, sale.item, sale.n, sale.money, sale.cash })
+		end)
+
+		it("records when the sale happened, from how long its mail has left", function()
+			mail[1] = { money = 380, daysLeft = 29.75, invoice = { type = "seller", name = "Minor Troll's Blood Elixir",
+				bid = 400, cut = 20, count = 2 } }
+			_G.TakeInboxMoney(1)
+			assert.are.equal(NOW - 6 * 3600, last().soldAt)       -- a quarter of a day ago
+			assert.are.equal(NOW, last().t)                       -- collected now
+			assert.is_nil(ns.Trades.ArrivedAt(31, NOW))           -- not AH mail
+			assert.is_nil(ns.Trades.ArrivedAt(nil, NOW))
 		end)
 
 		it("works out a sale with no name on its invoice", function()

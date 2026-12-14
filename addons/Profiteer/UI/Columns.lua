@@ -50,6 +50,10 @@ Columns.VIEWS = {
 		column("duration", "Avg time", 70), column("net", "Avg net", 95, nil, 12),
 		column("perHour", "Per hour", 100, nil, 16), column("total", "Total", 100, nil, 16),
 	},
+	hours = {
+		column("name", "Hour", 70, "LEFT"), column("sales", "Sales", 60), column("sold", "Items", 60),
+		column("revenue", "Revenue", 100), column("share", "Share", 70),
+	},
 	gold = {
 		column("name", "Source", 200, "LEFT"), column("gained", "Gained", 100), column("spent", "Spent", 100),
 		column("net", "Net", 100),
@@ -67,7 +71,7 @@ for _, cols in pairs(Columns.VIEWS) do Columns.MAX = math.max(Columns.MAX, #cols
 
 -- What each view sorts by at first.
 Columns.DEFAULT_SORT = { crafts = "profit", cooldowns = "profit", events = "t", items = "cashProfit",
-	recipes = "cashProfit", gold = "net", flips = "profit",
+	recipes = "cashProfit", gold = "net", hours = "name", flips = "profit",
 	sessions = "t", activities = "perHour" }
 
 -- Columns of text, which sort A to Z first; numbers sort biggest first.
@@ -122,6 +126,9 @@ local CELLS = {
 	perHour = function(row) return money(row.perHour, true) end,
 	total = function(row) return money(row.total, true) end,
 	runs = function(row) return count(row.runs) end,
+	-- Sales by hour
+	sales = function(row) return count(row.sales) end,
+	share = function(row) return row.share > 0 and Format.Percent(row.share) or grey("-") end,
 	-- Flips
 	price = function(row) return money(row.price) end,
 	normal = function(row) return money(row.normal) end,

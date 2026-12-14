@@ -224,13 +224,16 @@ local function footerText()
 		if not AuctionatorSource.Available() then return "Auctionator isn't loaded: no auction prices." end
 	end
 	local noun = state.tab == "flips" and "deals" or state.tab ~= "ledger" and "recipes"
-		or ({ events = "transactions", items = "items", recipes = "recipes", gold = "sources",
+		or ({ events = "transactions", items = "items", recipes = "recipes", gold = "sources", hours = "hours",
 		sessions = "runs and sessions", activities = "activities" })[state.view]
 	if state.tab ~= "ledger" and state.tab ~= "flips" then
 		if not AuctionatorSource.Available() then return "Auctionator isn't loaded: no auction prices." end
 		if #list == 0 and state.scope == "seen" and not state.character then
 			return "No recipes seen in the game yet. Open your professions or a trainer, or show all recipes."
 		end
+	end
+	if state.tab == "ledger" and state.view == "hours" and #list == 0 then
+		return "No sale times yet: each AH sale's time is read from its mail as you collect it."
 	end
 	local text = string.format("%d %s", #list, noun)
 	if #list > ROWS then
@@ -266,6 +269,7 @@ end
 -- Two rows for the same thing (a recipe, a transaction, a source of gold, or an item).
 local function same(a, b)
 	if a.event or b.event then return a.event == b.event end
+	if a.hour or b.hour then return a.hour == b.hour end
 	if a.source or b.source then return a.source == b.source end
 	if a.session or b.session then return a.session == b.session end
 	if a.activity or b.activity then return a.activity == b.activity end
@@ -281,7 +285,8 @@ local function itemOf(row)
 end
 
 local VIEWS = { events = LedgerView.Events, items = LedgerView.Items, recipes = LedgerView.Recipes,
-	gold = LedgerView.GoldSources, sessions = ns.SessionView.Rows, activities = ns.SessionView.Activities }
+	gold = LedgerView.GoldSources, hours = LedgerView.Hours, sessions = ns.SessionView.Rows,
+	activities = ns.SessionView.Activities }
 
 -- The Graph tab: the chart in place of the table, and its summary.
 local function drawGraph()

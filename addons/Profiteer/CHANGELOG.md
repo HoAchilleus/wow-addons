@@ -8,6 +8,9 @@ All notable changes to Profiteer. The format follows
 
 ### Added
 
+- **Sales by hour** in the Ledger: when your AH sales happen through the day.
+  Each sale's real time is worked out from its mail, so offline sales count
+  at the hour they sold. Exported as `sold_at`.
 - Recipes made at an Alchemy Lab (flasks) show what a lab costs, how many
   crafts cover it, and the batch profit of the mats in your bags after it.
 - Alt+right-click an item in your bags to keep it: no sell badge on it at a

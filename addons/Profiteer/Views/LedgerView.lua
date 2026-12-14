@@ -21,6 +21,7 @@ LedgerView.VIEWS = {
 	{ key = "gold", text = "Gold by source" },
 	{ key = "sessions", text = "Runs & sessions" },
 	{ key = "activities", text = "By activity" },
+	{ key = "hours", text = "Sales by hour" },
 }
 
 -- Which items to show: materials and crafted goods (the ones in the recipe
@@ -253,6 +254,31 @@ function LedgerView.GoldSources(opts)
 	return rows
 end
 
+-- AH sales by the hour of the day they sold (from the sale mail, recorded
+-- since 14 Dec 2026), one row per hour, all 24 so the quiet ones show too:
+--   { hour, name ("18:00"), sales, sold (items), revenue, share (of revenue), items = { [item] = n } }
+-- None when no sale in the period has its time.
+function LedgerView.Hours(opts)
+	local since = LedgerView.Since(opts.period or "7")
+	local rows, any, total = {}, false, 0
+	for hour = 0, 23 do
+		rows[hour + 1] = { hour = hour, name = string.format("%02d:00", hour), quality = 1,
+			sales = 0, sold = 0, revenue = 0, items = {} }
+	end
+	for _, e in ipairs(Ledger.DB().events) do
+		if e.kind == "sell_ah" and e.soldAt and e.soldAt >= since and shown(e, opts.items)
+			and matches(LedgerView.ItemName(e.item), opts.search) then
+			local r = rows[tonumber(date("%H", e.soldAt)) + 1]
+			r.sales, r.sold, r.revenue = r.sales + 1, r.sold + e.n, r.revenue + e.money
+			r.items[e.item] = (r.items[e.item] or 0) + e.n
+			any, total = true, total + e.money
+		end
+	end
+	if not any then return {} end
+	for _, r in ipairs(rows) do r.share = total > 0 and r.revenue / total or 0 end
+	return rows
+end
+
 -- Gold on all your characters, as last seen on each.
 function LedgerView.Gold()
 	local total, count = 0, 0
@@ -427,7 +453,25 @@ end
 
 -- The details panel for a picked row, as a Sheet. `opts` is the view's
 -- filters (for the period).
+-- The details panel for an hour (Sales by hour): what sold in it.
+local function hourDetails(row)
+	local sheet = Sheet.New(string.format("%02d:00 to %02d:00", row.hour, (row.hour + 1) % 24))
+	sheet:Subtitle("AH sales in this hour")
+	sheet:Header("Sales")
+	sheet:Row("Revenue", money(row.revenue), { big = true, note = Format.Percent(row.share) .. " of the period's" })
+	sheet:Row("Sales", tostring(row.sales), { note = row.sold .. " items" })
+	local list = {}
+	for item, n in pairs(row.items) do list[#list + 1] = { item = item, n = n } end
+	table.sort(list, function(a, b) return a.n > b.n or (a.n == b.n and a.item < b.item) end)
+	if #list > 0 then sheet:Header("Sold most") end
+	for i = 1, math.min(#list, 8) do
+		sheet:Row(LedgerView.ItemName(list[i].item), "x" .. list[i].n, { item = list[i].item })
+	end
+	return sheet
+end
+
 function LedgerView.Details(row, opts)
+	if row.hour then return hourDetails(row) end
 	if row.session then return ns.SessionView.Details(row) end
 	if row.activity then return ns.SessionView.ActivityDetails(row, opts) end
 	if row.source then return goldDetails(row, opts) end

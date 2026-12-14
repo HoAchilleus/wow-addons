@@ -417,6 +417,29 @@ describe("Profiteer browser", function()
 			assert.matches("\nSpent: 12s %(100%% of all spent%)", parts.details:Text())
 		end)
 
+		it("shows AH sales by the hour they sold", function()
+			local ctx = { t = NOW - 30, who = "Crafter-5106" }
+			ns.Ledger.Sell(ctx, "sell_ah", 3382, 2, 380).soldAt = NOW - 20 * 3600
+			ns.Ledger.Sell(ctx, "sell_ah", 3382, 1, 190).soldAt = NOW - 20 * 3600 + 60
+			ns.Ledger.Sell(ctx, "sell_ah", 2449, 1, 100)          -- before sale times were kept
+			parts.buttons.view:_MenuItems()[7].choose()
+			assert.matches("^24 hours", parts.footer:GetText())
+			assert.matches("00:00", cell(1, 1))                   -- in order through the day
+			local hour = tonumber(os.date("%H", NOW - 20 * 3600))
+			local row = ns.LedgerView.Hours({ period = "7", items = "all" })[hour + 1]
+			assert.are.same({ 2, 3, 570, 1 }, { row.sales, row.sold, row.revenue, row.share })
+			if hour < 20 then                                     -- a row on the first page
+				parts.rows[hour + 1]:_Click()
+				assert.matches("\nRevenue: 5s 70c %(100%% of the period's%)\n", parts.details:Text())
+				assert.matches("\nMinor Troll's Blood Elixir: x3", parts.details:Text())
+			end
+		end)
+
+		it("has no hours to show before any sale's time is known", function()
+			ns.Ledger.Sell({ t = NOW - 30, who = "Crafter-5106" }, "sell_ah", 2449, 1, 100)
+			assert.are.same({}, ns.LedgerView.Hours({ period = "7", items = "all" }))
+		end)
+
 		it("sums up all time and the gold on your characters", function()
 			ProfiteerDB.characters["Crafter-5106"] = { known = {}, money = 1500000 }
 			ns.Browser.Refresh()

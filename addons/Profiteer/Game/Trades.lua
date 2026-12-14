@@ -110,10 +110,20 @@ local function attached(index, slot)
 	return item, count, name
 end
 
+-- AH mail is kept this many days: from how long a sale's mail has left, when
+-- it arrived, which is when the item sold.
+Trades.AH_MAIL_DAYS = 30
+
+-- When the mail with `daysLeft` (fractional) arrived, or nil.
+function Trades.ArrivedAt(daysLeft, now)
+	if type(daysLeft) ~= "number" or daysLeft <= 0 or daysLeft > Trades.AH_MAIL_DAYS then return nil end
+	return math.floor(now - (Trades.AH_MAIL_DAYS - daysLeft) * 86400 + 0.5)
+end
+
 -- What's in the mail at `index`, read before it's collected. `taking` is
 -- "money", "item" (the attachment at `slot`) or "all".
 function Trades.OnCollect(index, taking, slot)
-	local _, _, sender, subject, money, _, _, hasItem = GetInboxHeaderInfo(index)
+	local _, _, sender, subject, money, _, daysLeft, hasItem = GetInboxHeaderInfo(index)
 	local invoiceType, itemName, _, bid, _, _, consignment, _, _, _, count = GetInboxInvoiceInfo(index)
 	-- Gold from another of your characters: your gold, moved.
 	if not invoiceType and taking ~= "item" and (money or 0) > 0 and not secret(sender)
@@ -133,6 +143,7 @@ function Trades.OnCollect(index, taking, slot)
 		-- The mail's gold is the proceeds and the deposit back.
 		local function sold(event)
 			if event and money > proceeds then event.deposit = money - proceeds end
+			if event then event.soldAt = Trades.ArrivedAt(daysLeft, ctx.t) end
 			return recorded(event)
 		end
 		local item
