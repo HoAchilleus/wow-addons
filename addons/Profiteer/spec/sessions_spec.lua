@@ -237,6 +237,31 @@ describe("Profiteer sessions", function()
 			rows[1].runs, rows[1].duration, rows[1].net, rows[1].total, rows[1].perHour })
 	end)
 
+	it("splits farming by zone, and keeps questing as one", function()
+		local function session(where, quest)
+			enter("Orgrimmar")                              -- ends the last one
+			enter(where)
+			loot(BOAR)
+			if quest then wow.fire("QUEST_WATCH_UPDATE", 1) end
+		end
+		session("Durotar")
+		session("Badlands")
+		session("Badlands")
+		session("Durotar", true)
+		session("The Barrens", true)
+		local function listed(search)
+			local out = {}
+			for _, row in ipairs(ns.SessionView.Activities({ period = "7", search = search })) do
+				out[#out + 1] = row.name .. ", " .. row.what .. ": " .. row.runs
+			end
+			table.sort(out)
+			return out
+		end
+		assert.are.same({ "Badlands, Farming: 2", "Durotar, Farming: 1", "Questing, Questing: 2" }, listed())
+		assert.are.same({ "Badlands, Farming: 2", "Durotar, Farming: 1" }, listed("farming"))
+		assert.are.same({ "Badlands, Farming: 2" }, listed("badl"))
+	end)
+
 	it("lets you count a session in the world as the other kind, in the browser", function()
 		loot(BOAR)
 		SlashCmdList.PROFITEER("")
@@ -254,6 +279,7 @@ describe("Profiteer sessions", function()
 		parts.buttons.relabel:_Click()
 		assert.is_nil(all()[1].label)
 		parts.buttons.view:_MenuItems()[6].choose()
-		assert.matches("Farming", parts.rows[1].cells[1]:GetText())
+		assert.matches("Durotar", parts.rows[1].cells[1]:GetText())
+		assert.matches("Farming", parts.rows[1].cells[2]:GetText())
 	end)
 end)

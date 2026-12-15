@@ -97,12 +97,12 @@ function SessionView.Rows(opts)
 	return rows
 end
 
--- What sessions are grouped by: each dungeon and raid on its own, questing
--- and farming each as one.
+-- What sessions are grouped by: each dungeon, raid and zone farmed on its own,
+-- and questing as one.
 local function activityOf(s)
 	local kind = Sessions.Kind(s)
-	if kind == "dungeon" or kind == "raid" then return kind .. ":" .. (s.place or "?"), s.place or "?" end
-	return kind, Sessions.KindText(s)
+	if kind == "questing" then return kind, Sessions.KindText(s) end
+	return kind .. ":" .. (s.place or "?"), s.place or "?"
 end
 
 -- One row per activity in the period: { activity, name, what, runs, duration
@@ -123,7 +123,7 @@ function SessionView.Activities(opts)
 		a.duration = math.floor(a.time / a.runs + 0.5)
 		a.net = math.floor(a.total / a.runs + 0.5)
 		a.perHour = math.floor(a.total * 3600 / math.max(a.time, MIN_TIME) + 0.5)
-		if matches(a.name, opts.search) then out[#out + 1] = a end
+		if matches(a.name, opts.search) or matches(a.what, opts.search) then out[#out + 1] = a end
 	end
 	return out
 end

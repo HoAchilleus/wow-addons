@@ -122,8 +122,9 @@ days, or all time) and a view:
   gives the net over the period.
 - **Runs & sessions**: each dungeon run, raid, and stretch of questing or
   farming out in the world: how long it took, its net, and its net per hour.
-- **By activity**: the same grouped, each dungeon and raid on its own and
-  questing and farming as one each, to compare gold per hour.
+- **By activity**: the same grouped, each dungeon, raid and zone farmed on its
+  own and questing as one, to compare gold per hour. A farming session counts
+  for the zone it started in. Search "farming" to see only the zones.
 
 ### Runs and sessions
 
