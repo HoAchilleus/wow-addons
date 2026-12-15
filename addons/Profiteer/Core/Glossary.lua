@@ -42,7 +42,7 @@ local BY_VIEW = {
 		["Per hour"] = "Net over all of them, for each hour spent.",
 		["Runs"] = "How many runs or sessions.",
 		["Total"] = "Net over all of them.",
-		["Where"] = "The dungeon, raid, or zone a farming session started in. Questing is one row.",
+		["Where"] = "The dungeon, raid, or zone farmed. Questing is one row.",
 	},
 	flips = {
 		["Profit"] = "Selling at its normal price, after the AH cut, minus the price now.",

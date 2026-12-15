@@ -152,6 +152,43 @@ describe("Profiteer sessions", function()
 			assert.are.same({ "questing", "farming", "questing" }, { all()[1].kind, all()[2].kind, all()[3].kind })
 		end)
 
+		it("splits farming on the first thing earned in another zone", function()
+			local function cross(where)
+				place = { where = where }
+				wow.fire("ZONE_CHANGED_NEW_AREA")
+			end
+			loot(BOAR)
+			at(2)
+			cross("The Barrens")
+			wow.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 1)
+			assert.are.equal(1, current().id)               -- only passing through, so far
+			at(4)
+			wow.fire("PLAYER_REGEN_DISABLED")
+			assert.are.same({ 2, "farming", "The Barrens", 0 },
+				{ current().id, current().kind, current().place, current().active })
+			assert.are.same({ 240, "Durotar" }, { all()[1].active, all()[1].place })
+			assert.is_nil(all()[1].open)
+			at(5)
+			loot(BOAR)
+			assert.are.same({ 2, 60, 2 }, { current().id, current().active, events()[2].session })
+			cross("")                                       -- the game hasn't said where yet
+			loot(BOAR)
+			assert.are.equal(2, current().id)
+		end)
+
+		it("keeps questing whole across zones, by progress or by your choice", function()
+			loot(BOAR)
+			current().label = "questing"
+			place = { where = "The Barrens" }
+			loot(BOAR)
+			assert.are.equal(1, #all())
+			current().label = nil
+			wow.fire("QUEST_WATCH_UPDATE", 1)
+			place = { where = "Ashenvale" }
+			loot(BOAR)
+			assert.are.same({ 1, "questing" }, { #all(), current().kind })
+		end)
+
 		it("starts nothing for a spell or a flight, only for what earns or costs", function()
 			wow.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 1)
 			gold("travel", -50)

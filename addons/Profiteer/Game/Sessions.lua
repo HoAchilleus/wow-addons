@@ -10,8 +10,10 @@
 -- A world session starts with the first thing that earns or costs something,
 -- and ends on entering a capital city or an instance. It also ends after
 -- 15 minutes without quest progress if it was questing, or on quest progress
--- after 15 minutes of farming, so the two split apart. Time counts only while
--- you're doing something: gaps of over 5 minutes are AFK.
+-- after 15 minutes of farming, so the two split apart. Farming also splits by
+-- zone, on the first thing earned or fought in another one: the way there
+-- counts for the zone you left. Time counts only while you're doing something:
+-- gaps of over 5 minutes are AFK.
 --
 -- Quest rewards handed in at a city go to the last session out in the
 -- world, and repairs to the last session of any kind.
@@ -102,6 +104,14 @@ local function busy(s, t)
 	if t > s.last then s.last = t end
 end
 
+-- Whether you're farming in another zone than the session's. One you've
+-- counted as questing stays whole.
+local function movedOn(s)
+	local where = zone()
+	return s.kind == "farming" and Sessions.Kind(s) == "farming"
+		and where ~= nil and where ~= "" and where ~= s.place
+end
+
 -- The session to credit with something you did at `t` (now if nil), started
 -- if need be. `what`:
 --   "loot", "use", "combat"   earns or costs something: starts a world session
@@ -133,6 +143,10 @@ function Sessions.For(what, t)
 			stop(s)
 			s = start("questing", t, zone())
 		elseif what ~= "quest" and s.kind == "questing" and t - (s.lastQuest or s.start) > Sessions.SPLIT then
+			stop(s)
+			s = start("farming", t, zone())
+		elseif what ~= "quest" and movedOn(s) then
+			busy(s, t)
 			stop(s)
 			s = start("farming", t, zone())
 		end

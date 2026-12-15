@@ -123,8 +123,8 @@ days, or all time) and a view:
 - **Runs & sessions**: each dungeon run, raid, and stretch of questing or
   farming out in the world: how long it took, its net, and its net per hour.
 - **By activity**: the same grouped, each dungeon, raid and zone farmed on its
-  own and questing as one, to compare gold per hour. A farming session counts
-  for the zone it started in. Search "farming" to see only the zones.
+  own and questing as one, to compare gold per hour. Search "farming" to see
+  only the zones.
 
 ### Runs and sessions
 
@@ -137,7 +137,8 @@ an instance. It's **questing** if it has quest progress (kills and items
 towards a quest, hand-ins), and **farming** if not; herbing and mob loot along
 the way count towards either. 15 minutes without quest progress splits farming
 off from questing, and quest progress after 15 minutes of farming splits
-questing off. Quests handed in at a city count for the last session out in the
+questing off. Farming also starts a new session with the first loot or fight in
+another zone; the way there counts for the zone you left. Quests handed in at a city count for the last session out in the
 world, and repairs for the last session of any kind. Pick a session to count
 it as the other kind if it's wrong.
 
