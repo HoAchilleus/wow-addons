@@ -29,6 +29,7 @@ function Advice.Calculator()
 	return calc
 end
 Events.On(Events.PRICES_UPDATED, function() calc = nil end)
+Events.On(Events.AH_PRICE_CHANGED, function() calc = nil end)
 Events.On(Events.LEDGER_UPDATED, function() calc = nil end)
 
 local function bindsOnPickup(item)

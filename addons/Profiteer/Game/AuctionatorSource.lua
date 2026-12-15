@@ -83,6 +83,29 @@ function AuctionatorSource.OnFullScan(callback)
 	return false
 end
 
+-- Calls `callback` shortly after Auctionator changes any price, which every
+-- search and sale it looks up does: once for a burst of them. Returns false
+-- if its database isn't there (yet). Asking again for the same database does
+-- nothing, so it can be asked each time the AH opens.
+local PRICE_DELAY = 0.5   -- seconds
+local watched
+function AuctionatorSource.OnPriceChange(callback)
+	local db = Auctionator and Auctionator.Database
+	if type(db) ~= "table" or type(db.SetPrice) ~= "function" then return false end
+	if watched == db then return true end
+	watched = db
+	local waiting = false
+	hooksecurefunc(db, "SetPrice", function()
+		if waiting then return end
+		waiting = true
+		C_Timer.After(PRICE_DELAY, function()
+			waiting = false
+			callback()
+		end)
+	end)
+	return true
+end
+
 -- Makes (or replaces) an Auctionator shopping list of exact item names, each
 -- with a most to pay: `items` = { { name, maxPrice (copper) }, ... }. At the
 -- AH, Auctionator starts searching it. Returns false without Auctionator.

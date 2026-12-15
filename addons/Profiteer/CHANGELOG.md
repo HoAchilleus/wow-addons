@@ -70,6 +70,8 @@ All notable changes to Profiteer. The format follows
 
 ### Fixed
 
+- The sell badges follow prices found by searching at the AH straight away, so
+  they no longer disagree with the tooltip until the AH is closed.
 - Reagents in the profession window get Profiteer's tooltip lines (AH and
   vendor prices), however the game fills their tooltip in.
 - A soulbound copy of an item that can usually be traded, such as a BoE you've

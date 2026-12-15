@@ -76,4 +76,8 @@ function Sync.Run(done)
 end
 
 Events.On("PLAYER_LOGIN", function() C_Timer.After(DELAY_LOGIN, function() Sync.Run() end) end)
+-- Prices change as you search: advice keeps up without waiting for the sync.
+Events.On("AUCTION_HOUSE_SHOW", function()
+	AuctionatorSource.OnPriceChange(function() Events.Fire(Events.AH_PRICE_CHANGED) end)
+end)
 Events.On("AUCTION_HOUSE_CLOSED", function() C_Timer.After(DELAY_AH_CLOSED, function() Sync.Run() end) end)

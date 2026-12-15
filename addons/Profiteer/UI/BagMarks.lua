@@ -204,3 +204,4 @@ for how, place in pairs(PLACES) do
 	end)
 end
 Events.On(Events.PRICES_UPDATED, forget)
+Events.On(Events.AH_PRICE_CHANGED, forget)

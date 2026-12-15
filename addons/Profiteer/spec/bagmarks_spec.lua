@@ -174,6 +174,25 @@ describe("Profiteer bag marks", function()
 		assert.is_false(marked(button))
 	end)
 
+	it("keeps up with prices found by searching at the AH, as the tooltip does", function()
+		_G.Auctionator.Database.SetPrice = function(_, key, price) prices[tonumber(key)] = price end
+		local button = ready()
+		put(button, 0, 1, EARTHROOT)
+		wow.fire("AUCTION_HOUSE_SHOW")
+		settle()
+		assert.is_true(marked(button))
+		_G.Auctionator.Database:SetPrice(tostring(EARTHROOT), 1)   -- now worth less than a vendor pays
+		assert.are.equal("vendor", ns.Advice.For(EARTHROOT).best.how)
+		settle()
+		assert.is_false(marked(button))
+		wow.fire("AUCTION_HOUSE_CLOSED")
+		wow.fire("AUCTION_HOUSE_SHOW")                    -- watched once, not again each time
+		settle()
+		_G.Auctionator.Database:SetPrice(tostring(EARTHROOT), 5000)
+		settle()
+		assert.is_true(marked(button))
+	end)
+
 	it("leaves the bank, other characters' bags and what vendors don't buy", function()
 		local bank, other, worthless = newButton(-1, 1), newButton(0, 0), newButton(0, 2)
 		for i, button in ipairs({ bank, other, worthless }) do frames[i] = { regionType = "ItemButton", region = button } end
