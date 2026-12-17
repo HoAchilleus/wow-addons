@@ -174,16 +174,26 @@ function Tooltip.Lines(item, count, whole, bound)
 	return lines
 end
 
+-- What's in the bag slot a tooltip is for, or nil when it isn't over one.
+-- Reagents in the profession window are item buttons too, with no bag: the
+-- game raises an error if asked about those.
+local function bagSlotInfo(owner)
+	if type(owner) ~= "table" or not (owner.GetBagID and owner.GetID) then return nil end
+	if not (C_Container and C_Container.GetContainerItemInfo) then return nil end
+	local bag, slot = owner:GetBagID(), owner:GetID()
+	if type(bag) ~= "number" or type(slot) ~= "number" then return nil end
+	local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+	return ok and info or nil
+end
+
 -- How many are in the stack the tooltip is for: the item button it's over
 -- (a bag slot), or 1.
 function Tooltip.StackCount(tooltip)
 	local owner = tooltip.GetOwner and tooltip:GetOwner()
 	if type(owner) ~= "table" then return 1 end
 	if type(owner.count) == "number" and owner.count > 0 then return owner.count end
-	if owner.GetBagID and owner.GetID and C_Container and C_Container.GetContainerItemInfo then
-		local info = C_Container.GetContainerItemInfo(owner:GetBagID(), owner:GetID())
-		if info and info.stackCount and info.stackCount > 0 then return info.stackCount end
-	end
+	local info = bagSlotInfo(owner)
+	if info and info.stackCount and info.stackCount > 0 then return info.stackCount end
 	return 1
 end
 
@@ -192,11 +202,8 @@ end
 -- vendor's item isn't.
 local BOUND_LINES = { "ITEM_SOULBOUND", "ITEM_ACCOUNTBOUND", "ITEM_BNETACCOUNTBOUND" }
 function Tooltip.IsBound(tooltip, data)
-	local owner = tooltip.GetOwner and tooltip:GetOwner()
-	if type(owner) == "table" and owner.GetBagID and owner.GetID and C_Container and C_Container.GetContainerItemInfo then
-		local ok, info = pcall(C_Container.GetContainerItemInfo, owner:GetBagID(), owner:GetID())
-		if ok and info and info.isBound then return true end
-	end
+	local info = bagSlotInfo(tooltip.GetOwner and tooltip:GetOwner())
+	if info and info.isBound then return true end
 	for _, line in ipairs(data and data.lines or {}) do
 		for _, name in ipairs(BOUND_LINES) do
 			if _G[name] and line.leftText == _G[name] then return true end

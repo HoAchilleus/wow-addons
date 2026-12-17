@@ -151,6 +151,17 @@ describe("Profiteer advice", function()
 		assert.are.same({ "SELL ON AH = 57c", "  Vendor = 20c" }, GameTooltip.lines)
 	end)
 
+	it("copes with a reagent's button having no bag", function()
+		_G.C_Container = { GetContainerItemInfo = function(bag)
+			assert(type(bag) == "number", "bad argument #1")      -- as the game does
+		end }
+		GameTooltip.owner = { GetBagID = function() end, GetID = function() return 0 end,
+			reagentSlotSchematic = { reagents = { { itemID = EARTHROOT } } } }
+		GameTooltip:SetRecipeReagentItem(ELIXIR, 2)
+		assert.are.same({ "SELL ON AH = 57c", "  Vendor = 20c" }, GameTooltip.lines)
+		_G.C_Container = nil
+	end)
+
 	it("says on the tooltip when you're keeping an item", function()
 		ns.Store.ToggleKept(EARTHROOT)
 		tooltipHook(GameTooltip, { id = EARTHROOT })

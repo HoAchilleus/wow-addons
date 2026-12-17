@@ -70,6 +70,8 @@ All notable changes to Profiteer. The format follows
 
 ### Fixed
 
+- Profiteer's lines were missing from reagent tooltips in the profession
+  window, with an error about `GetContainerItemInfo`.
 - The sell badges follow prices found by searching at the AH straight away, so
   they no longer disagree with the tooltip until the AH is closed.
 - Reagents in the profession window get Profiteer's tooltip lines (AH and
