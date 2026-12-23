@@ -93,6 +93,275 @@ describe("TwoColumnStats", function()
 			assert.are.equal(540, frame._width)
 		end)
 
+		describe("when another addon adds a row above the stats", function()
+			local list
+
+			-- Like GearQuestForever: push the game's list down to make room.
+			local function pushList(drop)
+				list:ClearAllPoints()
+				list:SetPoint("TOPLEFT", CharacterStatsPaneScrollBox, "TOPLEFT", 10, -8 - drop)
+				list:SetPoint("BOTTOMRIGHT", CharacterStatsPaneScrollBox, "BOTTOMRIGHT", -30, 30)
+			end
+
+			local function panelTop()
+				local panel = ns.Panel.Frame()
+				assert.are.equal(2, panel:GetNumPoints())
+				local point, _, _, _, y = panel:GetPoint(1)
+				assert.are.equal("TOPLEFT", point)
+				return y
+			end
+
+			before_each(function() list = CharacterStatsPaneScrollBox.ScrollBox end)
+
+			it("moves the panel down to leave room for it", function()
+				pushList(25)
+				assert.are.equal(-25, panelTop())
+			end)
+
+			it("moves back up when the row goes away", function()
+				pushList(25)
+				pushList(0)
+				assert.are.equal(0, panelTop())
+			end)
+
+			describe("and so does a second one we can't read", function()
+				local taco, quest
+
+				local function addRow(y, height)
+					local row = wow.newFrame(nil, CharacterStatsPaneScrollBox)
+					row:SetHeight(height)
+					row:SetPoint("TOPLEFT", CharacterStatsPaneScrollBox, "TOPLEFT", 10, y)
+					row:SetPoint("TOPRIGHT", CharacterStatsPaneScrollBox, "TOPRIGHT", -14, y)
+					return row
+				end
+
+				local function rowTop(row)
+					assert.are.equal(2, row:GetNumPoints())
+					local _, _, _, _, left = row:GetPoint(1)
+					local _, _, _, _, right = row:GetPoint(2)
+					assert.are.equal(left, right)
+					return left
+				end
+
+				-- The sizes TacoTip and GearQuestForever use.
+				before_each(function()
+					taco = addRow(-6, 44)
+					pushList(46)
+					quest = addRow(-8, 23)
+					pushList(25)
+				end)
+
+				it("stacks the rows, with the panel below both", function()
+					assert.are.equal(-6, rowTop(taco))
+					assert.are.equal(-52, rowTop(quest))
+					assert.are.equal(-69, panelTop())
+				end)
+
+				it("gives the same result whichever addon goes last", function()
+					pushList(46)
+					pushList(25)
+					pushList(46)
+					wow.runTimers()
+					assert.are.equal(-52, rowTop(quest))
+					assert.are.equal(-69, panelTop())
+				end)
+
+				it("closes the gap when one goes away", function()
+					taco:Hide()
+					pushList(0)
+					assert.are.equal(-8, rowTop(quest))
+					assert.are.equal(-25, panelTop())
+				end)
+
+				it("notices a row shown just after the list was pushed", function()
+					taco:Hide()
+					pushList(0)
+					wow.runTimers()
+					pushList(46)
+					taco:Show()
+					wow.runTimers()
+					assert.are.equal(-52, rowTop(quest))
+					assert.are.equal(-69, panelTop())
+				end)
+
+				it("/tcs puts the rows back, and stacks them again", function()
+					SlashCmdList.TWOCOLUMNSTATS("")
+					assert.are.equal(-8, rowTop(quest))
+					pushList(46)
+					assert.are.equal(-8, rowTop(quest))
+					SlashCmdList.TWOCOLUMNSTATS("")
+					assert.are.equal(-52, rowTop(quest))
+				end)
+
+				it("leaves frames that aren't rows alone", function()
+					local cover = addRow(0, 400)
+					pushList(25)
+					assert.are.equal(0, rowTop(cover))
+					assert.are.equal(-69, panelTop())
+				end)
+			end)
+		end)
+
+		describe("with TacoTip and GearQuestForever", function()
+			local host, taco, quest, hovered
+
+			local function text(row, value, color, ...)
+				local fs = row:CreateFontString()
+				fs:SetText(value)
+				fs:SetPoint(...)
+				fs.GetTextColor = function(self) return unpack(self._textColor) end
+				fs:SetTextColor(unpack(color))
+				return fs
+			end
+
+			local function hover(owner, name)
+				owner:SetScript("OnEnter", function(self) hovered = { name = name, owner = self } end)
+				owner:SetScript("OnLeave", function() hovered = nil end)
+			end
+
+			local function newRow(y, height)
+				local row = wow.newFrame(nil, host)
+				row:SetHeight(height)
+				row:SetPoint("TOPLEFT", host, "TOPLEFT", 10, y)
+				row:SetPoint("TOPRIGHT", host, "TOPRIGHT", -14, y)
+				return row
+			end
+
+			local function push(y)
+				host.ScrollBox:ClearAllPoints()
+				host.ScrollBox:SetPoint("TOPLEFT", host, "TOPLEFT", 10, y)
+			end
+
+			-- The Gear rows as "label value" strings, and the frames.
+			local function gear()
+				local texts, rows = {}, {}
+				for _, child in ipairs({ ns.Panel.Frame():GetChildren() }) do
+					if child.line and child:IsShown() then
+						texts[#texts + 1] = child.Label:GetText() .. " " .. child.Value:GetText()
+						rows[#rows + 1] = child
+					end
+				end
+				return texts, rows
+			end
+
+			local function headers()
+				local titles = {}
+				for _, child in ipairs({ ns.Panel.Frame():GetChildren() }) do
+					if child.Title and child:IsShown() then titles[#titles + 1] = child.Title:GetText() end
+				end
+				return titles
+			end
+
+			local GOLD, BLUE = { 1, 0.82, 0 }, { 0, 0.4, 0.9 }
+
+			before_each(function()
+				host = CharacterStatsPaneScrollBox
+				hovered = nil
+				taco = newRow(-6, 44)
+				text(taco, "Item Level", GOLD, "TOPLEFT", taco, "TOPLEFT", 4, -2)
+				text(taco, "61", BLUE, "TOPRIGHT", taco, "TOPRIGHT", -4, -1)
+				text(taco, "GearScore", GOLD, "TOPLEFT", taco, "TOPLEFT", 4, -22)
+				taco.score = text(taco, "771", BLUE, "TOPRIGHT", taco, "TOPRIGHT", -4, -21)
+				for name, y in pairs({ ilvl = 0, gs = -22 }) do
+					local hit = wow.newFrame(nil, taco)
+					hit:SetPoint("TOPLEFT", taco, "TOPLEFT", 0, y)
+					hover(hit, name)
+				end
+				push(-54)
+
+				quest = newRow(-8, 23)
+				quest.text = text(quest, "GearQuest Score: |cffa335ee64/100|r (Restoration)", GOLD,
+					"LEFT", quest, "LEFT", 6, 0)
+				hover(quest, "quest")
+				push(-33)
+				wow.runTimers()
+			end)
+
+			it("shows them as a Gear category, first", function()
+				assert.are.same({ "Item Level: 61", "GearScore: 771", "GearQuest Score: |cffa335ee64/100|r" }, (gear()))
+				assert.are.equal("Gear", headers()[1])
+			end)
+
+			it("hides their own rows and keeps the columns at the top", function()
+				assert.are.equal(0, taco:GetAlpha())
+				assert.are.equal(0, quest:GetAlpha())
+				assert.are.equal(0, (select(5, ns.Panel.Frame():GetPoint(1))))
+			end)
+
+			it("uses the addon's value colour", function()
+				local _, rows = gear()
+				assert.are.same(BLUE, { unpack(rows[2].Value._textColor, 1, 3) })
+			end)
+
+			it("follows new values, in combat too", function()
+				wow.inCombat = true
+				taco.score:SetText("800")
+				quest.text:SetText("GearQuest Score: ...")
+				wow.runTimers()
+				assert.are.same({ "Item Level: 61", "GearScore: 800", "GearQuest Score: ..." }, (gear()))
+			end)
+
+			it("keeps the part in brackets when it fits", function()
+				quest.text:SetText("Score: 5 (Holy)")
+				wow.runTimers()
+				assert.are.equal("Score: 5 (Holy)", gear()[3])
+			end)
+
+			it("shows the addons' own tooltips", function()
+				local added
+				_G.GameTooltip = { AddLine = function(_, line) added = line end, Show = function() end }
+				wow.track("GameTooltip")
+				local _, rows = gear()
+				for i, name in ipairs({ "ilvl", "gs", "quest" }) do
+					rows[i]:_RunScript("OnEnter")
+					assert.are.equal(name, hovered.name)
+					rows[i]:_RunScript("OnLeave")
+					assert.is_nil(hovered)
+				end
+				assert.are.equal("Restoration", added)   -- didn't fit in the row
+				_G.GameTooltip = nil
+			end)
+
+			it("drops a row its addon hides, and the category with the last one", function()
+				taco:Hide()
+				wow.runTimers()
+				assert.are.equal(1, #gear())
+				quest:Hide()
+				wow.runTimers()
+				assert.are.equal(0, #gear())
+				for _, title in ipairs(headers()) do assert.are_not.equal("Gear", title) end
+			end)
+
+			it("/tcs gives them back, and takes them again", function()
+				SlashCmdList.TWOCOLUMNSTATS("")
+				assert.are.equal(1, taco:GetAlpha())
+				taco.score:SetText("800")
+				wow.runTimers()
+				assert.are.equal(1, taco:GetAlpha())
+				SlashCmdList.TWOCOLUMNSTATS("")
+				assert.are.equal(0, taco:GetAlpha())
+				assert.are.equal("GearScore: 800", gear()[2])
+			end)
+
+			it("leaves a row it can't read above the columns", function()
+				local other = newRow(-8, 23)
+				text(other, "Hello", GOLD, "LEFT", other, "LEFT", 6, 0)
+				push(-33)
+				assert.are.equal(1, other:GetAlpha())
+				assert.are.equal(3, #gear())
+				assert.are.equal(-25, (select(5, ns.Panel.Frame():GetPoint(1))))
+			end)
+		end)
+
+		it("leaves room for a row that was added before login", function()
+			local list = CharacterStatsPaneScrollBox.ScrollBox
+			list:SetPoint("TOPLEFT", CharacterStatsPaneScrollBox, "TOPLEFT", 10, -33)
+			ns = loadAddon("TwoColumnStats")
+			ns.Core.Setup()
+			local _, _, _, _, y = ns.Panel.Frame():GetPoint(1)
+			assert.are.equal(-25, y)
+		end)
+
 		describe("when another addon resizes the window", function()
 			-- Like ReputationGuide: after the game updates the window's size,
 			-- set it back to the game's own width.

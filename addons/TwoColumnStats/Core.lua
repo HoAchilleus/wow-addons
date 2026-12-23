@@ -1,6 +1,6 @@
 -- Entry point: saved settings, events, window widening and slash commands.
 local ADDON, ns = ...
-local C, Panel, Background = ns.Config, ns.Panel, ns.Background
+local C, Panel, Background, ExtraRows = ns.Config, ns.Panel, ns.Background, ns.ExtraRows
 
 local Core = {}
 ns.Core = Core
@@ -69,12 +69,57 @@ local function setNativeListVisible(visible)
 	if host.ScrollBar then host.ScrollBar:SetAlpha(alpha) end
 end
 
+-- How far another addon has pushed the game's list down to make room.
+local function nativeListPush()
+	local host = CharacterStatsPaneScrollBox
+	local list = host.ScrollBox
+	if not list then return 0 end
+	for i = 1, list:GetNumPoints() do
+		local point, relativeTo, relativePoint, _, y = list:GetPoint(i)
+		if point == "TOPLEFT" and relativePoint == "TOPLEFT" and relativeTo == host then
+			return -(y or 0) - C.NATIVE_LIST_TOP
+		end
+	end
+	return 0
+end
+
+-- Deals with rows other addons put above the stats: shows what they say in the
+-- columns, and leaves room above for any that can't be shown that way.
+local arrangeSoon
+local function arrangeExtraRows()
+	if not db().enabled then return end
+	local lines, bottom = ExtraRows.Arrange(CharacterStatsPaneScrollBox, Panel.Frame(), arrangeSoon)
+	Panel.SetGear(lines)
+	-- Each addon pushes the game's list down for its own row only, so that
+	-- says little once some of the rows have moved into the columns.
+	local rows = bottom and bottom + C.EXTRA_ROW_GAP - C.PADDING or 0
+	Panel.SetTopInset(math.max(0, rows, #lines == 0 and nativeListPush() or 0))
+end
+
+-- Addons change several things at once when they update a row: wait until
+-- they're done.
+local arrangePending = false
+function arrangeSoon()
+	if arrangePending then return end
+	arrangePending = true
+	C_Timer.After(0, function()
+		arrangePending = false
+		arrangeExtraRows()
+	end)
+end
+
+local function onNativeListMoved()
+	arrangeExtraRows()
+	arrangeSoon()
+end
+
 function Core.SetEnabled(enabled)
 	db().enabled = enabled
 	local panel = Panel.Frame()
 	if panel then
 		panel:SetShown(enabled)
 		setNativeListVisible(not enabled)
+		if enabled then arrangeExtraRows() else ExtraRows.Restore() end
 		Core.ApplyWidth()
 	end
 end
@@ -87,6 +132,10 @@ function Core.Setup()
 	local panel = Panel.Create(host)
 	panel:SetShown(db().enabled)
 	setNativeListVisible(not db().enabled)
+	if host.ScrollBox then
+		arrangeExtraRows()
+		hooksecurefunc(host.ScrollBox, "SetPoint", onNativeListMoved)
+	end
 
 	-- Keep the width right whenever the game resizes the window or the stats
 	-- pane opens or closes (other tabs, equipment manager, titles, pet).

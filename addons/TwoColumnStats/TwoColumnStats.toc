@@ -12,4 +12,5 @@ Layout.lua
 Stats.lua
 Background.lua
 Panel.lua
+ExtraRows.lua
 Core.lua

@@ -12,7 +12,14 @@ ns.Config = {
 	COLUMN_GAP     = 8,
 	PADDING        = 8,    -- space above the first header
 	LEFT_INSET     = 10,
+	NATIVE_LIST_TOP = 8,   -- how far below the pane's top the game puts its own list
+	EXTRA_ROW_GAP  = 2,    -- space between rows other addons add above the stats
+	EXTRA_ROW_MAX  = 80,   -- anything taller, or starting lower, is not such a row
+	EXTRA_LINE_SLACK = 3,  -- a label and value this close in height are one line
+	LABEL_GAP      = 16,   -- least space for a label, its value and the row's edges
 	BOTTOM_MARGIN  = 24,   -- keep clear of the line art at the bottom of the pane
+
+	GEAR_TITLE = "Gear",   -- category for rows from other addons, like GearScore
 
 	-- How much wider the character window gets while two columns are showing.
 	EXTRA_WIDTH = 200,

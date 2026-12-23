@@ -6,6 +6,14 @@ All notable changes to Two Column Stats. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Item level, GearScore and GearQuest Score rows added by TacoTip and
+  GearQuestForever no longer end up behind the top headers or on top of each
+  other. They're now shown in the columns as a "Gear" category, with their own
+  tooltips. Rows from other addons that can't be shown that way get their own
+  space above the columns.
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

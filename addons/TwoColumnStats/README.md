@@ -7,6 +7,8 @@ two columns, so you can see them all without scrolling.
 - Widens the character window while the stats pane is open, and puts it back
   on other tabs (Reputation, Skills and so on).
 - Keeps the pane's background art seamless across the wider window.
+- Shows the item level and score rows that TacoTip and GearQuestForever add to
+  the stats pane as a "Gear" category, matching the rest.
 - In combat, values the game hides from addons keep showing their last value
   until combat ends.
 
