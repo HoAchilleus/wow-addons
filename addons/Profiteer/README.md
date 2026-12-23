@@ -138,12 +138,15 @@ towards a quest, hand-ins), and **farming** if not; herbing and mob loot along
 the way count towards either. 15 minutes without quest progress splits farming
 off from questing, and quest progress after 15 minutes of farming splits
 questing off. Farming also starts a new session with the first loot or fight in
-another zone; the way there counts for the zone you left. Quests handed in at a city count for the last session out in the
-world, and repairs for the last session of any kind. Pick a session to count
-it as the other kind if it's wrong.
+another zone; the way there counts for the zone you left. Quests handed in at a
+city count for the last session out in the world, and repairs for the last
+session of any kind. Pick a session to count it as the other kind if it's
+wrong.
 
-Time leaves out gaps of over 5 minutes with nothing happening (AFK). Net is
-the loot at what it was worth as it dropped (its AH price, or a vendor's if it
+A run's time is from entering to leaving. Out in the world, time leaves out
+gaps of over 5 minutes with nothing happening (AFK).
+
+Net is the loot at what it was worth as it dropped (its AH price, or a vendor's if it
 has none), plus gold looted and from quests, less consumables used (at what
 they'd have sold for), repairs, flights and trades with players. A run's
 details also say what its loot has sold for so far: gear valued at its lowest

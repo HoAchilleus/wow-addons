@@ -12,8 +12,10 @@
 -- 15 minutes without quest progress if it was questing, or on quest progress
 -- after 15 minutes of farming, so the two split apart. Farming also splits by
 -- zone, on the first thing earned or fought in another one: the way there
--- counts for the zone you left. Time counts only while you're doing something:
--- gaps of over 5 minutes are AFK.
+-- counts for the zone you left.
+--
+-- A run's time is all of it, from entering to leaving. Out in the world, time
+-- counts only while you're doing something: gaps of over 5 minutes are AFK.
 --
 -- Quest rewards handed in at a city go to the last session out in the
 -- world, and repairs to the last session of any kind.
@@ -29,7 +31,7 @@ local Store, Events = ns.Store, ns.Events
 local Sessions = {}
 ns.Sessions = Sessions
 
-Sessions.AFK = 300       -- seconds without doing anything that count as away
+Sessions.AFK = 300       -- seconds without doing anything in the world that count as away
 Sessions.SPLIT = 900     -- seconds of questing or farming before the other splits off
 Sessions.RETURN = 900    -- seconds to run back into an instance after dying
 
@@ -97,11 +99,16 @@ local function stop(s)
 	char.lastSession = s.id
 end
 
--- Counts the time since the last thing you did, unless you were away.
+-- Counts the time since the last thing you did: all of it in a run, and in
+-- the world unless you were away.
 local function busy(s, t)
 	local gap = t - s.last
-	if gap > 0 and gap <= Sessions.AFK then s.active = s.active + gap end
 	if t > s.last then s.last = t end
+	if not Sessions.IsWorld(s) then
+		s.active = s.last - s.start
+	elseif gap > 0 and gap <= Sessions.AFK then
+		s.active = s.active + gap
+	end
 end
 
 -- Whether you're farming in another zone than the session's. One you've
@@ -176,14 +183,14 @@ function Sessions.Update(t)
 		local last = Sessions.Get(character().lastSession)
 		if last and last.leftDead and last.instance == instance and t - last.last <= Sessions.RETURN then
 			last.open, last.leftDead = true, nil
-			last.active = last.active + math.max(0, t - last.last)
-			last.last = t
+			busy(last, t)
 			character().session = last.id
 			return last
 		end
 		return start(instanceType == "raid" and "raid" or "dungeon", t, name, instance)
 	end
 	if s and not Sessions.IsWorld(s) then
+		busy(s, t)   -- up to leaving
 		s.leftDead = UnitIsDeadOrGhost ~= nil and UnitIsDeadOrGhost("player") and true or nil
 		stop(s)
 	end
@@ -216,6 +223,20 @@ function Sessions._Where() return here end
 ---------------------------------------------------------------------------
 -- From the game
 ---------------------------------------------------------------------------
+
+-- Runs recorded before 23 Dec 2026 left out gaps of over 5 minutes: count them
+-- from entering to the last thing done (when you left wasn't kept).
+Events.OnLoad(function()
+	for _, s in ipairs(list()) do
+		if not Sessions.IsWorld(s) then s.active = math.max(0, s.last - s.start) end
+	end
+end)
+
+-- Logging out or reloading inside: the run's time so far.
+Events.On("PLAYER_LOGOUT", function()
+	local s = Sessions.Current()
+	if s and here == "instance" and not Sessions.IsWorld(s) then busy(s, time()) end
+end)
 
 Events.On("PLAYER_ENTERING_WORLD", function(login, reload)
 	if login or reload then

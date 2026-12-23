@@ -32,13 +32,13 @@ local BY_VIEW = {
 	sessions = {
 		["Net"] = "Loot at what it was worth as it dropped, plus gold looted and from quests, less consumables "
 			.. "used, repairs, flights and trades.",
-		["Time"] = "Time spent in it, not counting gaps of over 5 minutes (AFK).",
+		["Time"] = "A run: from entering to leaving. In the world: gaps of over 5 minutes (AFK) don't count.",
 		["Per hour"] = "Net for each hour of that time.",
 		["Where"] = "The dungeon or raid, or the zone a session in the world started in.",
 	},
 	activities = {
 		["Avg net"] = "Net per run or session, on average.",
-		["Avg time"] = "Time per run or session, on average, not counting AFK.",
+		["Avg time"] = "Time per run or session, on average: a run's is from entering to leaving.",
 		["Per hour"] = "Net over all of them, for each hour spent.",
 		["Runs"] = "How many runs or sessions.",
 		["Total"] = "Net over all of them.",

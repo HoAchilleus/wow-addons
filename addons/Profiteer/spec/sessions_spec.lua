@@ -85,16 +85,17 @@ describe("Profiteer sessions", function()
 			gold("loot", 500)
 			at(4)
 			wow.fire("PLAYER_REGEN_DISABLED")
-			at(15)                                          -- 11 minutes away: not counted
+			at(15)                                          -- 11 quiet minutes: still in the run
 			loot(LINEN)
+			at(20)
 			enter("The Barrens")
 			assert.is_nil(current())
 			local f = figures(run)
 			assert.are.same({ 300, 500, 800 }, { f.worth, f.gold, f.net })
-			assert.are.equal(240, run.active)
-			assert.are.equal(800 * 3600 / 240, f.perHour)
+			assert.are.equal(1200, run.active)              -- from entering to leaving
+			assert.are.equal(800 * 3600 / 1200, f.perHour)
 			local rows = ns.SessionView.Rows({ period = "7" })
-			assert.are.same({ "Dungeon", "Wailing Caverns", 240, 800 }, { rows[1].what, rows[1].name,
+			assert.are.same({ "Dungeon", "Wailing Caverns", 1200, 800 }, { rows[1].what, rows[1].name,
 				rows[1].duration, rows[1].net })
 		end)
 
@@ -108,13 +109,30 @@ describe("Profiteer sessions", function()
 			at(6)
 			enter("Wailing Caverns", "party")
 			assert.are.equal(1, current().id)
-			assert.are.equal(120 + 240, current().active)  -- the run back counts
+			assert.are.equal(360, current().active)         -- the run back counts
 			dead = false
 			at(10)
 			enter("The Barrens")
 			at(12)
 			enter("Wailing Caverns", "party")
 			assert.are.equal(2, current().id)
+		end)
+
+		it("carries on with a run after a reload, however quiet it was", function()
+			enter("Wailing Caverns", "party")
+			at(10)
+			wow.fire("PLAYER_LOGOUT")
+			wow.fire("PLAYER_ENTERING_WORLD", false, true)
+			assert.are.same({ 1, 600 }, { current().id, current().active })
+		end)
+
+		it("counts older runs from entering to the last thing done", function()
+			ProfiteerDB.sessions = {
+				{ id = 1, kind = "dungeon", place = "Ragefire Chasm", start = NOW, last = NOW + 2100, active = 300 },
+				{ id = 2, kind = "farming", place = "Durotar", start = NOW, last = NOW + 2100, active = 300 },
+			}
+			wow.fire("ADDON_LOADED", "Profiteer")
+			assert.are.same({ 2100, 300 }, { all()[1].active, all()[2].active })
 		end)
 
 		it("calls a raid a raid", function()
@@ -270,7 +288,7 @@ describe("Profiteer sessions", function()
 		enter("Orgrimmar")
 		local rows = ns.SessionView.Activities({ period = "7" })
 		assert.are.equal(1, #rows)
-		assert.are.same({ "Wailing Caverns", "Dungeon", 2, 90, 200, 400, 8000 }, { rows[1].name, rows[1].what,
+		assert.are.same({ "Wailing Caverns", "Dungeon", 2, 120, 200, 400, 6000 }, { rows[1].name, rows[1].what,
 			rows[1].runs, rows[1].duration, rows[1].net, rows[1].total, rows[1].perHour })
 	end)
 
