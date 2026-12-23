@@ -6,6 +6,8 @@ All notable changes to Two Column Stats. The format follows
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-23
+
 ### Fixed
 
 - Item level, GearScore and GearQuest Score rows added by TacoTip and
