@@ -34,6 +34,7 @@ Game\Vendor.lua
 Game\Seen.lua
 Game\Prices.lua
 Game\Sessions.lua
+Game\MailTaken.lua
 Game\Trades.lua
 Game\Consumables.lua
 Game\PlayerTrades.lua

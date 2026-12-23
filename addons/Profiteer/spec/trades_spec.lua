@@ -21,6 +21,7 @@ describe("Profiteer trades", function()
 			UnitName = function() return "Crafter" end,
 			UnitGUID = function() return "Player-5106-0A1B2C3D" end,
 			UnitFactionGroup = function() return "Horde" end,
+			GetInboxNumItems = function() return #mail end,
 			-- Mail: each mail is { subject, money, item, count, name, invoice = { ... } }.
 			GetInboxHeaderInfo = function(i)
 				local m = mail[i]
@@ -104,6 +105,7 @@ describe("Profiteer trades", function()
 			local paid = {}
 			for i, e in ipairs(events()) do paid[i] = { e.n, e.money } end
 			assert.are.same({ { 10, -100 }, { 20, -200 }, { 20, -200 } }, paid)
+			wow.fire("MAIL_INBOX_UPDATE")
 			mail[1].stacks = { 20, 20, 10 }
 			_G.AutoLootMailItem(1)
 			assert.are.same({ 50, -500 }, { last().n, last().money })
@@ -139,6 +141,7 @@ describe("Profiteer trades", function()
 			assert.are.equal(NOW - 6 * 3600, last().soldAt)       -- a quarter of a day ago
 			assert.are.equal(NOW, last().t)                       -- collected now
 			assert.is_nil(ns.Trades.ArrivedAt(31, NOW))           -- not AH mail
+			assert.is_nil(ns.Trades.ArrivedAt(30, NOW))           -- what the game says when it doesn't know
 			assert.is_nil(ns.Trades.ArrivedAt(nil, NOW))
 		end)
 
@@ -168,7 +171,6 @@ describe("Profiteer trades", function()
 			local asked = {}
 			_G.GetInboxNumItems = function() return 2 end
 			_G.GetInboxInvoiceInfo = function(i) asked[#asked + 1] = i end
-			wow.track("GetInboxNumItems")
 			wow.fire("MAIL_INBOX_UPDATE")
 			assert.are.same({ 1, 2 }, asked)
 		end)
@@ -186,6 +188,108 @@ describe("Profiteer trades", function()
 			mail[1] = { money = 0, invoice = { type = "seller", name = "Earthroot", bid = 100, count = 1 } }
 			_G.TakeInboxMoney(1)
 			assert.is_nil(ProfiteerDB.ledger)
+		end)
+
+		describe("asked for again before it's gone", function()
+			local function sale(money)
+				return { subject = "Sold", money = money or 380, daysLeft = 29,
+					invoice = { type = "seller", name = "Minor Troll's Blood Elixir", bid = money or 380, count = 1 } }
+			end
+			local function purchase(bid)
+				return { subject = "Won", item = EARTHROOT, count = 5, name = "Earthroot",
+					invoice = { type = "buyer", name = "Earthroot", bid = bid or 90 } }
+			end
+			local function leaves(index)
+				table.remove(mail, index)
+				wow.fire("MAIL_INBOX_UPDATE")
+			end
+
+			it("counts a sale once, however it's asked for", function()
+				mail[1] = sale()
+				_G.TakeInboxMoney(1)
+				_G.AutoLootMailItem(1)
+				wow.fire("MAIL_INBOX_UPDATE")                 -- something else changed
+				_G.TakeInboxMoney(1)
+				assert.are.equal(1, #events())
+			end)
+
+			it("counts a purchase once, and each of its stacks", function()
+				mail[1] = { subject = "Won", item = EARTHROOT, name = "Earthroot", stacks = { 20, 20, 10 },
+					invoice = { type = "buyer", name = "Earthroot", bid = 500, count = 50 } }
+				_G.TakeInboxItem(1, 1)
+				_G.TakeInboxItem(1, 1)
+				_G.AutoLootMailItem(1)                        -- the other two
+				_G.AutoLootMailItem(1)
+				assert.are.equal(2, #events())
+				assert.are.equal(50, ns.Ledger.Held(EARTHROOT))
+			end)
+
+			it("counts mails just alike each once", function()
+				mail[1], mail[2] = sale(), sale()
+				_G.TakeInboxMoney(1)
+				_G.TakeInboxMoney(1)
+				assert.are.equal(1, #events())
+				leaves(1)
+				_G.TakeInboxMoney(1)                          -- the second, moved up
+				_G.TakeInboxMoney(1)
+				assert.are.equal(2, #events())
+				leaves(1)
+				mail[1], mail[2] = sale(), sale()             -- both asked for at once
+				_G.TakeInboxMoney(2)
+				_G.TakeInboxMoney(1)
+				assert.are.equal(4, #events())
+			end)
+
+			it("gives alike purchases each their own price", function()
+				mail[1], mail[2] = purchase(90), purchase(70)
+				_G.TakeInboxItem(2, 1)
+				_G.TakeInboxItem(2, 1)
+				leaves(2)
+				_G.TakeInboxItem(1, 1)
+				assert.are.same({ 2, -70, -90 }, { #events(), events()[1].money, events()[2].money })
+			end)
+
+			it("counts an item left by full bags once, but one that came later too", function()
+				mail[1] = purchase()
+				mail[1].daysLeft = 30                         -- its age unknown
+				_G.TakeInboxItem(1, 1)
+				wow.fire("MAIL_CLOSED")
+				local kept = table.remove(mail, 1)
+				wow.fire("MAIL_INBOX_UPDATE")                 -- closed: reads as empty
+				mail[1] = kept
+				wow.fire("MAIL_SHOW")
+				wow.fire("MAIL_INBOX_UPDATE")
+				_G.time = function() return NOW + 600 end
+				_G.TakeInboxItem(1, 1)
+				assert.are.equal(1, #events())                -- the same mail
+
+				wow.fire("MAIL_CLOSED")
+				_G.time = function() return NOW + 7200 end
+				mail[1] = purchase()
+				mail[1].daysLeft = 29.99                      -- just came, the old one gone
+				wow.fire("MAIL_SHOW")
+				_G.TakeInboxItem(1, 1)
+				assert.are.equal(2, #events())
+			end)
+
+			it("counts another sale just alike the next time the mailbox is open", function()
+				mail[1] = sale()
+				_G.TakeInboxMoney(1)
+				wow.fire("MAIL_CLOSED")
+				wow.fire("MAIL_SHOW")
+				_G.TakeInboxMoney(1)
+				assert.are.equal(2, #events())
+			end)
+
+			it("records one it couldn't read the first time", function()
+				mail[1] = purchase()
+				local invoice = mail[1].invoice
+				mail[1].invoice = nil
+				_G.TakeInboxItem(1, 1)
+				mail[1].invoice = invoice
+				_G.TakeInboxItem(1, 1)
+				assert.are.equal(1, #events())
+			end)
 		end)
 
 		it("records auctions that came back", function()

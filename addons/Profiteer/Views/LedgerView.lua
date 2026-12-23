@@ -257,7 +257,8 @@ end
 -- AH sales by the hour of the day they sold (from the sale mail, recorded
 -- since 14 Dec 2026), one row per hour, all 24 so the quiet ones show too:
 --   { hour, name ("18:00"), sales, sold (items), revenue, share (of revenue), items = { [item] = n } }
--- None when no sale in the period has its time.
+-- None when no sale in the period has its time. Until 23 Dec 2026, sales whose
+-- time the game didn't give had the time they were collected: left out.
 function LedgerView.Hours(opts)
 	local since = LedgerView.Since(opts.period or "7")
 	local rows, any, total = {}, false, 0
@@ -266,7 +267,7 @@ function LedgerView.Hours(opts)
 			sales = 0, sold = 0, revenue = 0, items = {} }
 	end
 	for _, e in ipairs(Ledger.DB().events) do
-		if e.kind == "sell_ah" and e.soldAt and e.soldAt >= since and shown(e, opts.items)
+		if e.kind == "sell_ah" and e.soldAt and e.soldAt < e.t and e.soldAt >= since and shown(e, opts.items)
 			and matches(LedgerView.ItemName(e.item), opts.search) then
 			local r = rows[tonumber(date("%H", e.soldAt)) + 1]
 			r.sales, r.sold, r.revenue = r.sales + 1, r.sold + e.n, r.revenue + e.money

@@ -12,6 +12,8 @@
 local _, ns = ...
 local Ledger, Recipes, Seen, Store, AuctionatorSource = ns.Ledger, ns.Recipes, ns.Seen, ns.Store, ns.AuctionatorSource
 
+local MailTaken = ns.MailTaken
+
 local Trades = {}
 ns.Trades = Trades
 
@@ -100,28 +102,35 @@ end
 local MAX_ATTACHMENTS = 16
 local LAST_BAG = 5   -- 0 the backpack, 1-4 bags, 5 the reagent bag
 
--- The item, count and name of a mail's attachments: the one at `slot`, or all.
-local function attached(index, slot)
-	local item, count, name = nil, 0, nil
+-- The item, count and name of a mail's attachments, the one at `slot` or all,
+-- and the slots they're in. `newOnly` leaves out any already recorded.
+local function attached(index, slot, newOnly)
+	local item, count, name, slots = nil, 0, nil, {}
 	for a = slot or 1, slot or ATTACHMENTS_MAX_RECEIVE or MAX_ATTACHMENTS do
 		local itemName, id, _, n = GetInboxItem(index, a)
-		if id then item, name, count = item or id, name or itemName, count + (n or 1) end
+		if id and (not newOnly or MailTaken.IsNew(index, a)) then
+			item, name, count = item or id, name or itemName, count + (n or 1)
+			slots[#slots + 1] = a
+		end
 	end
-	return item, count, name
+	return item, count, name, slots
 end
 
 -- AH mail is kept this many days: from how long a sale's mail has left, when
 -- it arrived, which is when the item sold.
 Trades.AH_MAIL_DAYS = 30
 
--- When the mail with `daysLeft` (fractional) arrived, or nil.
+-- When the mail with `daysLeft` (fractional) arrived, or nil. The game gives
+-- most AH mail (anything that stacks) the full 30 days however old it is,
+-- which says nothing.
 function Trades.ArrivedAt(daysLeft, now)
-	if type(daysLeft) ~= "number" or daysLeft <= 0 or daysLeft > Trades.AH_MAIL_DAYS then return nil end
+	if type(daysLeft) ~= "number" or daysLeft <= 0 or daysLeft >= Trades.AH_MAIL_DAYS then return nil end
 	return math.floor(now - (Trades.AH_MAIL_DAYS - daysLeft) * 86400 + 0.5)
 end
 
 -- What's in the mail at `index`, read before it's collected. `taking` is
--- "money", "item" (the attachment at `slot`) or "all".
+-- "money", "item" (the attachment at `slot`) or "all". Asking again for what's
+-- already recorded, as it's still in the mail, records nothing.
 function Trades.OnCollect(index, taking, slot)
 	local _, _, sender, subject, money, _, daysLeft, hasItem = GetInboxHeaderInfo(index)
 	local invoiceType, itemName, _, bid, _, _, consignment, _, _, _, count = GetInboxInvoiceInfo(index)
@@ -130,20 +139,27 @@ function Trades.OnCollect(index, taking, slot)
 		and Store.IsOwnCharacter(sender) then
 		ns.Money.Evidence(ns.Money.ALTS, money)
 	end
-	local attachment, taken, inMail, attachmentName
+	local attachment, taken, inMail, attachmentName, slots
 	if hasItem then
-		attachment, taken, attachmentName = attached(index, taking == "item" and (slot or 1) or nil)
+		attachment, taken, attachmentName, slots = attached(index, taking == "item" and (slot or 1) or nil, true)
 		inMail = select(2, attached(index))
 		Trades.LearnName(attachment, attachmentName)
 	end
 	local ctx = context()
+	local function markItems()
+		for _, a in ipairs(slots) do MailTaken.Mark(index, a) end
+	end
 
 	if invoiceType == "seller" and taking ~= "item" and (money or 0) > 0 then
+		if not MailTaken.IsNew(index, "money") then return nil end
 		local n, proceeds = count or 1, (bid or 0) - (consignment or 0)
 		-- The mail's gold is the proceeds and the deposit back.
 		local function sold(event)
 			if event and money > proceeds then event.deposit = money - proceeds end
-			if event then event.soldAt = Trades.ArrivedAt(daysLeft, ctx.t) end
+			if event then
+				event.soldAt = Trades.ArrivedAt(daysLeft, ctx.t)
+				MailTaken.Mark(index, "money")
+			end
 			return recorded(event)
 		end
 		local item
@@ -160,12 +176,14 @@ function Trades.OnCollect(index, taking, slot)
 		if attachment then
 			local bought = math.max(count or 0, inMail)
 			local paid = math.floor((bid or 0) * taken / bought + 0.5)
+			markItems()
 			return recorded(Ledger.Buy(ctx, "buy_ah", attachment, taken, paid))
 		end
 	elseif not invoiceType and taking ~= "money" and hasItem and attachment and subject then
 		for kind, format in pairs({ expired = AUCTION_EXPIRED_MAIL_SUBJECT, cancelled = AUCTION_REMOVED_MAIL_SUBJECT }) do
 			local pattern = subjectPattern(format)
 			if pattern and subject:match(pattern) then
+				markItems()
 				return recorded(Ledger.Returned(ctx, kind, attachment, taken))
 			end
 		end

@@ -198,8 +198,9 @@ running total or gold, where it stands and how it's changed).
 by hour through the day: sales, items, revenue and each hour's share. Click
 an hour for what sold most in it. The time comes from the sale's mail (how
 long it has left of its 30 days), so sales while you're offline count at the
-hour they sold, not when you collected them. Recorded from 14 December 2026;
-older sales only have their collection time.
+hour they sold, not when you collected them. The game gives that for gear,
+recipes and the like, but seldom for anything that stacks: those sales are left
+out, as are ones from before 14 December 2026.
 
 ### Shift-click
 
@@ -386,7 +387,7 @@ ones above it.
 | `Data/`  | The generated recipe and item data (`tools/recipes.py`), and `Patches.lua`, the scheduled patches, kept by hand. |
 | `Core/`  | `Events`: the event bus every module wires itself to (an error in one listener doesn't stop the rest). `Batches`: runs long jobs over thousands of items a slice per frame, in a shared time budget, so the game doesn't stall. `Store`: the saved variables and their upgrades. `Format`: money, durations, colours. `Glossary`: what each column and figure means, for hover tooltips. |
 | `Model/` | Pure logic, no game API: `Recipes` (reads the data), `Calculator` (craft cost and profit), `History` (daily prices), `Ledger` (batches and profits), `Sheet` (the details panel's content), `Timing` (sell-timing patterns), `Flips` (is it a deal). |
-| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `Sessions` (dungeon runs and time in the world), `Consumables` (what you use up), `MarketTiming` (when to sell), `Flipping` (deals on the AH), `Advice` (the best use of an item). |
+| `Game/`  | Everything that talks to the game or Auctionator: `AuctionatorSource`, `Vendor` (merchant prices), `Seen` (which recipes are real, who knows them), `Prices` (a calculator on live prices), `Trades` (feeds the ledger), `MailTaken` (counts each mail once), `Sync` (copies Auctionator's history), `Money` (where gold comes from and goes), `Sessions` (dungeon runs and time in the world), `Consumables` (what you use up), `MarketTiming` (when to sell), `Flipping` (deals on the AH), `Advice` (the best use of an item). |
 | `Views/` | What each tab shows, as rows and sheets: `RecipeList` (Crafts, Cooldowns), `LedgerView` (Ledger), `SessionView` (its runs and sessions), `Graph` (Graph), `FlipList` (Flips). |
 | `UI/`    | `Widgets`, `Columns` (each view's table columns), `DetailsPanel` (draws a sheet), `Chart` (the bar chart), `Browser` (the window), `MinimapButton`, `Tooltip` (advice on item tooltips), `ProfessionTags` (profit in the profession window), `Options` (the page in the game's settings), `KeyBinding` (Ctrl+P), `Commands` (`/pf`). |
 

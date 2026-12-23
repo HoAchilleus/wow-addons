@@ -72,6 +72,10 @@ All notable changes to Profiteer. The format follows
 
 ### Fixed
 
+- AH mail asked for again before the game had emptied it (as happens when
+  opening a lot of mail) was recorded twice.
+- Sales by hour put sales whose time the game doesn't give at the hour their
+  gold was collected; they're left out now.
 - Profiteer's lines were missing from reagent tooltips in the profession
   window, with an error about `GetContainerItemInfo`.
 - The sell badges follow prices found by searching at the AH straight away, so
