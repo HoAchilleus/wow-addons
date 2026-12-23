@@ -21,7 +21,8 @@ All notable changes to Profiteer. The format follows
   its loot, gold, consumables used and time: **Runs & sessions** and **By
   activity** in the Ledger tab compare their gold per hour, with farming split
   by zone: looting or fighting in another zone starts a new session. A run's
-  time is from entering the instance to leaving it.
+  time is from entering the instance to leaving it. Loot counts at what it
+  sold for once it sells, and at its worth as it dropped until then.
 - Consumables you use up are recorded, as a cost of the run they were used in
   and in the "Profit after costs" graph.
 - Items a quest gives you count as farmed.

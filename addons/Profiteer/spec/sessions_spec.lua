@@ -263,7 +263,7 @@ describe("Profiteer sessions", function()
 		assert.are.equal(-40, ns.Graph.Series("net", "7").values[7])   -- a running cost: what it cost you
 	end)
 
-	it("credits sales of loot to the run it dropped in", function()
+	it("counts loot at what it sold for once it sells, and the rest as it dropped", function()
 		enter("Wailing Caverns", "party")
 		local run = current()
 		loot(LINEN, 4)
@@ -271,8 +271,30 @@ describe("Profiteer sessions", function()
 		ns.Ledger.Sell({ t = now, who = "Crafter-5106" }, "sell_ah", LINEN, 2, 900)
 		local f = figures(run)
 		assert.are.same({ 900, 2, 4 }, { f.sold, f.soldN, f.items })
-		assert.matches("\nSold so far: 9s %(2 of 4%)", table.concat(ns.SessionView.Details(
-			ns.SessionView.Rows({ period = "7" })[1]):Text(), "\n"))
+		assert.are.same({ 1100, 1100 }, { f.worth, f.net })   -- 2 sold for 900, 2 worth 100 each
+		local function details()
+			return table.concat(ns.SessionView.Details(ns.SessionView.Rows({ period = "7" })[1]):Text(), "\n")
+		end
+		assert.matches("\nLoot sold: 9s %(2 of 4%)\nLoot not sold: 2s %(2 of 4%)", details())
+		assert.matches("%(4x, 2 sold%)", details())
+
+		ns.Ledger.Sell({ t = now, who = "Crafter-5106" }, "sell_vendor", LINEN, 2, 20)
+		assert.are.same({ 920, 920 }, { figures(run).worth, figures(run).net })
+		assert.not_matches("Loot not sold", details())
+		assert.matches("%(4x, sold%)", details())
+	end)
+
+	it("splits a sale between the runs its items dropped in", function()
+		enter("Wailing Caverns", "party")
+		local first = current()
+		loot(LINEN, 1)
+		enter("Orgrimmar")
+		enter("Wailing Caverns", "party")
+		local second = current()
+		loot(LINEN, 3)
+		enter("Orgrimmar")
+		ns.Ledger.Sell({ t = now, who = "Crafter-5106" }, "sell_ah", LINEN, 2, 40)
+		assert.are.same({ 20, 220 }, { figures(first).net, figures(second).net })
 	end)
 
 	it("groups runs by dungeon, per hour", function()

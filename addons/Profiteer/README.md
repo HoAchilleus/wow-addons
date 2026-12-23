@@ -146,11 +146,13 @@ wrong.
 A run's time is from entering to leaving. Out in the world, time leaves out
 gaps of over 5 minutes with nothing happening (AFK).
 
-Net is the loot at what it was worth as it dropped (its AH price, or a vendor's if it
-has none), plus gold looted and from quests, less consumables used (at what
-they'd have sold for), repairs, flights and trades with players. A run's
-details also say what its loot has sold for so far: gear valued at its lowest
-AH listing may never sell for that.
+Net is the loot, plus gold looted and from quests, less consumables used (at
+what they'd have sold for), repairs, flights and trades with players. Loot
+counts at what it was worth as it dropped (its AH price, or a vendor's if it
+has none) until it sells, then at what it sold for, after the AH cut. So a
+run's net changes as its loot sells: gear valued at one overpriced listing
+comes down to its real price. A run's details split its loot into sold and not
+sold. When you sell some of a stack from several runs, the oldest count first.
 
 **Consumables** (potions, elixirs, flasks, food, bandages, scrolls) count as
 used when one leaves your bags without being sold, mailed, traded, listed,

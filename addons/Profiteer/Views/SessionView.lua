@@ -2,8 +2,9 @@
 -- dungeon run, raid and stretch of questing or farming made, and per hour.
 -- No frames here.
 --
--- A session's net is its loot at what it was worth as it dropped (the AH
--- price, or a vendor's for what has none), plus gold looted and from quests,
+-- A session's net is its loot at what it sold for (after the AH cut), or until
+-- it sells at what it was worth as it dropped (the AH price, or a vendor's for
+-- what has none), plus gold looted and from quests,
 -- less the consumables used (at what they'd have sold for), repairs, flights
 -- and trades with players.
 local _, ns = ...
@@ -34,21 +35,41 @@ local function matches(name, search)
 	return not search or search == "" or name:lower():find(search:lower(), 1, true) ~= nil
 end
 
--- From the ledger, per session: { worth, items, used, usedCash, sold, soldN,
--- loot = { [item] = { n, value } } }.
+local function emptyLedger()
+	return { worth = 0, items = 0, used = 0, usedCash = 0, sold = 0, soldN = 0, loot = {} }
+end
+
+-- Counts what sold of a session's loot at what it sold for, and the rest at
+-- its average worth as it dropped.
+local function settle(s)
+	for _, loot in pairs(s.loot) do
+		if loot.soldN > loot.n then
+			loot.sold, loot.soldN = loot.sold * loot.n / loot.soldN, loot.n
+		end
+		loot.value = loot.sold + loot.dropped * (loot.n - loot.soldN) / loot.n
+		s.worth, s.items = s.worth + loot.value, s.items + loot.n
+		s.sold, s.soldN = s.sold + loot.sold, s.soldN + loot.soldN
+	end
+end
+
+-- From the ledger, per session: { worth (of its loot: sold and not), items,
+-- used, usedCash, sold, soldN,
+-- loot = { [item] = { n, dropped (worth then), sold, soldN, value } } }.
 local function fromLedger()
 	local out = {}
 	local function of(id)
-		out[id] = out[id] or { worth = 0, items = 0, used = 0, usedCash = 0, sold = 0, soldN = 0, loot = {} }
+		out[id] = out[id] or emptyLedger()
 		return out[id]
+	end
+	local function lootOf(id, item)
+		local all = of(id).loot
+		all[item] = all[item] or { n = 0, dropped = 0, sold = 0, soldN = 0 }
+		return all[item]
 	end
 	for _, e in ipairs(Ledger.DB().events) do
 		if e.session and e.kind == "farm" then
-			local s = of(e.session)
-			s.worth, s.items = s.worth + (e.value or 0), s.items + e.n
-			local loot = s.loot[e.item] or { n = 0, value = 0 }
-			loot.n, loot.value = loot.n + e.n, loot.value + (e.value or 0)
-			s.loot[e.item] = loot
+			local loot = lootOf(e.session, e.item)
+			loot.n, loot.dropped = loot.n + e.n, loot.dropped + (e.value or 0)
 		elseif e.session and e.kind == "use" then
 			local s = of(e.session)
 			s.used, s.usedCash = s.used + (e.value or 0), s.usedCash + (e.cash or 0)
@@ -56,19 +77,19 @@ local function fromLedger()
 		-- A sale of items that came from sessions: each one's share.
 		if e.sessions and e.n > 0 then
 			for id, n in pairs(e.sessions) do
-				local s = of(id)
-				s.sold, s.soldN = s.sold + e.money * n / e.n, s.soldN + n
+				local loot = lootOf(id, e.item)
+				loot.sold, loot.soldN = loot.sold + e.money * n / e.n, loot.soldN + n
 			end
 		end
 	end
+	for _, s in pairs(out) do settle(s) end
 	return out
 end
 
 -- What a session made: { worth, items, gold, used, usedCash, sold, soldN,
 -- loot, net, perHour }. `ledger` is its part of fromLedger().
 function SessionView.Figures(s, ledger)
-	ledger = ledger or fromLedger()[s.id] or { worth = 0, items = 0, used = 0, usedCash = 0, sold = 0, soldN = 0,
-		loot = {} }
+	ledger = ledger or fromLedger()[s.id] or emptyLedger()
 	local gold = 0
 	for _, source in ipairs(SessionView.MONEY) do gold = gold + ((s.money or {})[source.key] or 0) end
 	local net = ledger.worth + gold - ledger.used
@@ -141,7 +162,10 @@ function SessionView.Details(row)
 	sheet:Row("Time", Format.Duration(s.active), { note = s.open and "still going" or nil })
 
 	sheet:Header("Made up of")
-	if f.items > 0 then sheet:Row("Loot", money(f.worth), { note = f.items .. " items, as they dropped" }) end
+	if f.soldN > 0 then sheet:Row("Loot sold", money(f.sold), { note = f.soldN .. " of " .. f.items }) end
+	if f.soldN < f.items then
+		sheet:Row("Loot not sold", money(f.worth - f.sold), { note = (f.items - f.soldN) .. " of " .. f.items })
+	end
 	for _, source in ipairs(SessionView.MONEY) do
 		local copper = (s.money or {})[source.key]
 		if copper and copper ~= 0 then sheet:Row(source.text, money(copper), tone(copper)) end
@@ -152,13 +176,14 @@ function SessionView.Details(row)
 
 	if f.items > 0 then
 		sheet:Header("Loot")
-		if f.soldN > 0 then sheet:Row("Sold so far", money(f.sold), { note = f.soldN .. " of " .. f.items }) end
 		local best = {}
-		for item, loot in pairs(f.loot) do best[#best + 1] = { item = item, n = loot.n, value = loot.value } end
-		table.sort(best, function(a, b) return a.value > b.value end)
+		for item, loot in pairs(f.loot) do best[#best + 1] = { item = item, loot = loot } end
+		table.sort(best, function(a, b) return a.loot.value > b.loot.value end)
 		for i = 1, math.min(BEST_LOOT, #best) do
 			local name = ns.LedgerView.ItemName(best[i].item)
-			sheet:Row(name, money(best[i].value), { note = best[i].n .. "x" })
+			local loot = best[i].loot
+			local sold = loot.soldN == loot.n and ", sold" or loot.soldN > 0 and (", " .. loot.soldN .. " sold") or ""
+			sheet:Row(name, money(loot.value), { note = loot.n .. "x" .. sold })
 		end
 	end
 
@@ -172,7 +197,7 @@ function SessionView.Details(row)
 			sheet:Note("Farming: no quest progress in it.", "muted")
 		end
 	end
-	sheet:Note("Loot counts at its AH price as it dropped (a vendor's if it has none).", "muted")
+	sheet:Note("Sold loot counts at what it sold for, the rest at its AH price as it dropped.", "muted")
 	return sheet
 end
 

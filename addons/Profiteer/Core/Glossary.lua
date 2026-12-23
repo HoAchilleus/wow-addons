@@ -30,8 +30,8 @@ local ALL = {
 local BY_VIEW = {
 	gold = { ["Net"] = "Gained minus spent." },
 	sessions = {
-		["Net"] = "Loot at what it was worth as it dropped, plus gold looted and from quests, less consumables "
-			.. "used, repairs, flights and trades.",
+		["Net"] = "Loot at what it sold for (until then, its worth as it dropped), plus gold looted and from "
+			.. "quests, less consumables used, repairs, flights and trades.",
 		["Time"] = "A run: from entering to leaving. In the world: gaps of over 5 minutes (AFK) don't count.",
 		["Per hour"] = "Net for each hour of that time.",
 		["Where"] = "The dungeon or raid, or the zone a session in the world started in.",
